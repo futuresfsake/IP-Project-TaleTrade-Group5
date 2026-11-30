@@ -61,9 +61,12 @@ export const getSpots = async (opts: { coords?: Coords | null; type?: MeetupSpot
 export const getSpotListings = async (spotId: string): Promise<FeedItem[]> =>
   (await apiRequest<{ listings: FeedItem[] }>('GET', `/v1/spots/${encodeURIComponent(spotId)}`)).listings;
 
-/** Name of the place at a coordinate, from TaleTrade's API. */
+/** What is at a coordinate, from TaleTrade's API. `city` is null or missing when unknown. */
+export const getPlace = (lat: number, lng: number) =>
+  apiRequest<{ name: string; city?: string | null }>('GET', '/v1/places/reverse', { query: { lat, lng } });
+
 export const getPlaceName = async (lat: number, lng: number): Promise<string> =>
-  (await apiRequest<{ name: string }>('GET', '/v1/places/reverse', { query: { lat, lng } })).name;
+  (await getPlace(lat, lng)).name;
 
 /** A reader's visible listings. */
 export const getUserListings = async (userId: string): Promise<FeedItem[]> =>

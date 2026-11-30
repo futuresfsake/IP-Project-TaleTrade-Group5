@@ -6,6 +6,7 @@ const { createRateLimiter } = require('./rateLimit');
 const { createService } = require('./service');
 const { createInactivityCheck } = require('./inactivity');
 const { createChatService } = require('./chatService');
+const { createSuggestionService } = require('./suggestions');
 const { createAdminApi, createAdminSite } = require('./admin/routes');
 const { createAdminSessions } = require('./admin/session');
 const { parseCoords, parseFeedQuery } = require('./validation');
@@ -47,6 +48,7 @@ const createApp = ({
   const findInactive = accounts ? createInactivityCheck({ accounts, now }) : undefined;
   const service = createService({ store, bookProvider, now, findInactive });
   const chats = createChatService({ store, pusher, now });
+  const suggestions = createSuggestionService({ store, now });
   const app = express();
   app.disable('x-powered-by');
   // Behind a proxy, req.ip is the proxy's address unless Express is told to look past it.
@@ -118,8 +120,19 @@ const createApp = ({
     res.json({ items: await service.myBooks(req.user.uid) });
   }));
 
+  // ---- Suggested meetup places (an admin approves them in the dashboard)
+  v1.post('/spot-suggestions', wrap(async (req, res) => {
+    res.status(201).json(await suggestions.submit(req.user.uid, req.body));
+  }));
+
+  v1.get('/me/spot-suggestions', wrap(async (req, res) => {
+    res.json(await suggestions.mine(req.user.uid));
+  }));
+
   v1.delete('/me/listings', wrap(async (req, res) => {
     await service.deleteMyListings(req.user.uid);
+    // Used by Delete account, so the reader's suggestions go too. Approved places stay.
+    await store.deleteSuggestionsByUser(req.user.uid);
     res.status(204).end();
   }));
 
