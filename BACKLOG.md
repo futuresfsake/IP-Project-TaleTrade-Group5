@@ -149,6 +149,7 @@
 
 ### BL-014 | Firebase Cloud Messaging (FCM) — Push Notifications
 - **Severity:** HIGH (feature)
+- **Status:** PARTIAL — Android push for `new_message` is done, sent by the TaleTrade API (not Cloud Functions), with tokens in `Users/{uid}/fcmTokens/{token}`. Trade and `book_available` notifications and iOS setup remain.
 - **Files:** New `src/services/notificationService.ts`, modify `App.tsx`
 - **Requirements:**
   - Install `@react-native-firebase/messaging`
@@ -167,6 +168,7 @@
 
 ### BL-015 | Real-Time Encrypted Chat System
 - **Severity:** HIGH (feature)
+- **Status:** DONE without encryption — end-to-end encryption was cancelled on 2026-11-30, so the E2EE, key exchange and key rotation items below are out of scope. Messages are plain text in `Chats/{uidA_uidB}`; read state is `readAt.{uid}` on the chat; the screens are `MessagesScreen` and `chat/ChatScreen`.
 - **Files:** New screen `src/screens/ChatScreen.tsx`, `src/screens/ChatListScreen.tsx`, new service `src/services/chatService.ts`, new `src/utils/encryption.ts`
 - **Architecture:**
 
@@ -218,6 +220,7 @@
 
 ### BL-016 | Chat entry points across the app
 - **Severity:** MEDIUM
+- **Status:** DONE
 - **Files:** `BookDetailScreen.tsx`, `ProfileScreen.tsx`
 - **Requirements:**
   - On `BookDetailScreen` owner cards: Add a "Message" button next to each owner
@@ -483,9 +486,9 @@
 | BL-011 | Pull-to-refresh HomeScreen | 2 | MEDIUM | TODO |
 | BL-012 | Hardcoded Cloudinary creds | 2 | MEDIUM | TODO |
 | BL-013 | Normalize book data shape | 2 | MEDIUM | TODO |
-| BL-014 | FCM Push Notifications | 3 | HIGH | TODO |
-| BL-015 | Real-Time Encrypted Chat | 3 | HIGH | TODO |
-| BL-016 | Chat entry points | 3 | MEDIUM | TODO |
+| BL-014 | FCM Push Notifications | 3 | HIGH | PARTIAL |
+| BL-015 | Real-Time Encrypted Chat | 3 | HIGH | DONE (no encryption) |
+| BL-016 | Chat entry points | 3 | MEDIUM | DONE |
 | BL-017 | Meetup points + MapLibre map (MapTiler) | 4 | HIGH | DONE |
 | BL-018 | Spot sheet, wishlist highlights, center on me | 4 | MEDIUM | PARTIAL |
 | BL-019 | Map tab in navigation | 4 | MEDIUM | DONE |

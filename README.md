@@ -23,6 +23,7 @@ TaleTrade/
 │   │   └── logoWbg.png
 │   ├── component/
 │   │   ├── BookCard.tsx         # Reusable book card component
+│   │   ├── chat/                # useChats hook, NotificationHost (push + in-app banner)
 │   │   ├── feed/                # Feed UI: ListingCard, MyListingCard, EditListingSheet, ConfirmDialog, ui.tsx
 │   │   ├── map/
 │   │   │   ├── SpotList.tsx     # List of meetup spots (distance, nearest-first sort)
@@ -36,6 +37,8 @@ TaleTrade/
 │   │   ├── auth/
 │   │   │   ├── LoginScreen.tsx
 │   │   │   └── RegisterScreen.tsx
+│   │   ├── chat/
+│   │   │   └── ChatScreen.tsx          # One conversation
 │   │   ├── feed/
 │   │   │   ├── FeedScreen.tsx          # Feed tab: Community + My listings
 │   │   │   ├── CreateListingScreen.tsx # List a book
@@ -47,6 +50,7 @@ TaleTrade/
 │   │   ├── HomeScreen.tsx
 │   │   ├── LaunchScreen.tsx
 │   │   ├── LibraryScreen.tsx    # Library tab: My Books and Wishlist
+│   │   ├── MessagesScreen.tsx   # Messages tab: conversation list
 │   │   ├── PickAGenreScreen.tsx # Onboarding genre selection
 │   │   ├── ProfileScreen.tsx
 │   │   ├── SearchScreen.tsx
@@ -55,6 +59,9 @@ TaleTrade/
 │   │   ├── apiClient.ts         # Authenticated client for TaleTrade's own API
 │   │   ├── authService.ts       # Firebase Auth (register/login)
 │   │   ├── bookService.ts       # Google Books API calls
+│   │   ├── chatService.ts       # Messages, read state, typing (Firestore)
+│   │   ├── chatHelpers.ts       # Pure messaging helpers
+│   │   ├── notificationService.ts # Push token registration and incoming notifications
 │   │   ├── feedService.ts       # Feed, listings, locations, book details (TaleTrade API)
 │   │   ├── feedHelpers.ts       # Pure Feed helpers (labels, validation, formatting)
 │   │   ├── genreService.ts      # User genre preferences (Firestore)
@@ -166,6 +173,22 @@ If `npm install` reports a peer-dependency conflict involving `expo`, use `npm i
 
 After adding the MapLibre dependency, rebuild the app (`npx react-native run-android`); a JS reload is not enough.
 
+## Messaging Setup
+
+Readers chat one-to-one: open a reader's profile or a book's owner list and tap the message button. Messages are stored in Firestore (`Chats/{uidA_uidB}`) as plain text. They are **not** end-to-end encrypted: the security rules limit the app to the two participants, but project admins can read them.
+
+The chat's ⋮ menu offers **Block** (stops messages both ways) and **Report**. Reports land in the `Reports` collection; nothing notifies the team, so check it in the Firebase console. Blocking does not hide the reader's Feed posts or profile.
+
+1. **Deploy the Firestore rules** again (they add the `Chats`, `Reports` and blocking rules). Until then every chat shows a loading error.
+
+   ```bash
+   firebase deploy --only firestore:rules
+   ```
+
+2. **Run the TaleTrade API** ([`server/README.md`](server/README.md)) with a service-account key. It sends the push notifications and removes chats when an account is deleted. Chat itself works without it. Demo mode (`npm run demo`) does not send notifications.
+
+3. **Rebuild the app** (`npx react-native run-android`); `@react-native-firebase/messaging` is a native module. Push needs an emulator image with Google Play services, or a physical phone, and the notification permission on Android 13+. Push is set up for Android only.
+
 ## API Reference
 
 ### External API — Google Books
@@ -194,6 +217,8 @@ TaleTrade's **own** REST API (full reference in [`server/README.md`](server/READ
 | `GET` | `/v1/spots?lat&lng&type` | Meetup locations with distance and listing counts | Yes |
 | `GET` | `/v1/spots/:id` | One location with the listings available there | Yes |
 | `GET` | `/v1/books/:id` | Book details enriched with community availability and locations | Yes |
+| `POST` | `/v1/chats/:chatId/notify` | Push notification for a message the caller just sent | Yes |
+| `DELETE` | `/v1/me/chats` | Remove the caller's chats and push tokens (account deletion) | Yes |
 
 Firestore `listings/{ownerUid}_{bookId}` is written only by this API (Admin SDK). Add a `listings` block to `firestore.rules` that denies all client access (it is optional: unlisted paths are already denied). Removing a book from My Books also removes its listing.
 

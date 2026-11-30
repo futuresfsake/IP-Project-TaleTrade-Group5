@@ -9,6 +9,8 @@ import {
 } from 'react-native';
 import { Home, User, Book, Rss, MessageCircle } from 'lucide-react-native';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { useChats } from './chat/useChats';
+import { countUnread } from '../services/chatHelpers';
 
 const { width } = Dimensions.get('window');
 
@@ -20,6 +22,9 @@ const COLORS = {
 };
 
 const TabBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
+  const { uid, chats } = useChats();
+  const unread = uid && chats ? countUnread(chats, uid) : 0;
+
   return (
     <View style={styles.wrapper}>
       <View style={styles.container}>
@@ -81,7 +86,14 @@ const TabBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
                 isFocused && styles.activeTabItem
               ]}
             >
-              {renderIcon(isFocused ? COLORS.primary : COLORS.softPurple)}
+              <View>
+                {renderIcon(isFocused ? COLORS.primary : COLORS.softPurple)}
+                {route.name === 'Messages' && unread > 0 && (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text>
+                  </View>
+                )}
+              </View>
 
               {isFocused && (
                 <Text style={styles.label}>
@@ -137,6 +149,19 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
+  badge: {
+    position: 'absolute',
+    top: -7,
+    right: -9,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: '#E5484D',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { fontSize: 10, fontWeight: '800', color: COLORS.white },
   label: {
     marginLeft: 6,
     fontSize: 12,

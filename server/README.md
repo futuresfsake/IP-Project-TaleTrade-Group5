@@ -120,6 +120,17 @@ A **feed item**:
 
 Hidden (`unavailable`) listings never appear in the community feed but stay in `/v1/me/listings`.
 
+### Messaging
+
+The app writes messages straight to Firestore (see `firestore.rules`). The API handles what a client must not do.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/v1/chats/:chatId/notify` | Body `{ messageId }`. Sends a push (sender's name, up to 120 characters of the stored text) to the other participant's devices. Sender only, messages under 5 minutes old, once per message. `200 { delivered }`; `403`, `404 message_not_found`, `503 push_unavailable` (demo mode). |
+| `DELETE` | `/v1/me/chats` | Deletes the caller's chats, for both participants, and their push tokens (used by Delete account). `204`. |
+
+Push uses Firebase Cloud Messaging through the same service account. Tokens are read from `Users/{uid}/fcmTokens`, and ones FCM reports as dead are removed. Sent notifications are recorded in `Chats/{chatId}/notified`, which only this API can access.
+
 ## Data
 
 `listings/{ownerUid}_{bookId}`: `ownerId`, `bookId`, `title`, `author`, `thumbnail` (denormalised from

@@ -22,7 +22,7 @@ import BookMapPreview from '../component/map/BookMapPreview';
 import { AppButton, Avatar, BackButton, BookCover } from '../component/feed/ui';
 import { colors, shadow, statusColors } from '../theme/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight, MessageCircle } from 'lucide-react-native';
 import type { BookOwner, MeetupSpot } from '../types';
 
 const BookDetailScreen = ({ route, navigation }: any) => {
@@ -208,6 +208,16 @@ const BookDetailScreen = ({ route, navigation }: any) => {
                 )}
               </View>
               {nearby?.isOwnerNearby(owner) ? <Text style={styles.nearbyPill}>Nearby</Text> : null}
+              {owner.id !== myUid ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Message ${owner.username}`}
+                  style={styles.message}
+                  onPress={() => navigation.navigate('Chat', { peerId: owner.id, bookTitle: title })}
+                >
+                  <MessageCircle color={colors.accent} size={18} />
+                </TouchableOpacity>
+              ) : null}
               <ChevronRight color={colors.muted} size={18} />
             </TouchableOpacity>
           ))
@@ -240,6 +250,7 @@ const styles = StyleSheet.create({
   ownerSpots: { fontSize: 12, color: colors.muted, marginTop: 2 },
   nearbyNote: { fontSize: 13, fontWeight: '700', color: statusColors.available.text, marginTop: -6, marginBottom: 4 },
   nearbyPill: { fontSize: 11, fontWeight: '700', color: statusColors.available.text, backgroundColor: statusColors.available.bg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden' },
+  message: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
   noOwners: { fontStyle: 'italic', color: colors.muted },
 });
 

@@ -160,6 +160,8 @@ const FeedScreen = ({ navigation, route }: any) => {
   // ---------------------------------------------------------------- card actions
   const openBook = (item: FeedItem) => navigation.navigate('BookDetail', { bookData: toBookData(item.book) });
   const openOwner = (item: FeedItem) => navigation.navigate('UserProfileView', { userId: item.owner.id, hideHeader: true });
+  const messageOwner = (item: FeedItem) =>
+    navigation.navigate('Chat', { peerId: item.owner.id, bookTitle: item.book.title });
   const showOnMap = (item: FeedItem) =>
     navigation.navigate('Map', {
       bookId: item.book.id,
@@ -395,7 +397,7 @@ const FeedScreen = ({ navigation, route }: any) => {
         renderItem={({ item }) =>
           tab === 'community' ? (
             <View style={styles.pad}>
-              <ListingCard item={item} onOpenBook={openBook} onOpenOwner={openOwner} onRequestMeetup={showOnMap} onSave={saveToWishlist} onEdit={openEditor} />
+              <ListingCard item={item} onOpenBook={openBook} onOpenOwner={openOwner} onRequestMeetup={showOnMap} onSave={saveToWishlist} onMessage={messageOwner} onEdit={openEditor} />
             </View>
           ) : (
             <View style={styles.pad}>

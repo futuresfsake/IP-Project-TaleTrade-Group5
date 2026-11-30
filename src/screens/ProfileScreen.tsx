@@ -4,9 +4,9 @@ import {
   ScrollView, StatusBar, Image, Linking, ActivityIndicator,
 } from 'react-native';
 import { dialog } from '../component/ui/AppDialog';
-import { Settings, ChevronRight, Mail, MapPin } from 'lucide-react-native';
+import { Settings, ChevronRight, Mail, MapPin, MessageCircle } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BookCover, ScreenHeader, StatusBadge } from '../component/feed/ui';
+import { AppButton, BookCover, ScreenHeader, StatusBadge } from '../component/feed/ui';
 import { getUserListings } from '../services/feedService';
 import { spotSummary, toBookData } from '../services/feedHelpers';
 import type { FeedItem } from '../types';
@@ -158,6 +158,14 @@ const ProfileScreen = ({ navigation, route }: any) => {
               <Text style={styles.statValue}>{bookCount}</Text>
               <Text style={styles.statLabel}>Books owned</Text>
             </View>
+            {!isOwnProfile && (
+              <AppButton
+                label="Send message"
+                icon={<MessageCircle color={colors.white} size={18} />}
+                onPress={() => navigation.navigate('Chat', { peerId: targetUid })}
+                style={styles.messageButton}
+              />
+            )}
           </View>
         </View>
 
@@ -242,6 +250,7 @@ const styles = StyleSheet.create({
   stat: { alignSelf: 'stretch', alignItems: 'center', backgroundColor: colors.field, borderRadius: 18, paddingVertical: 12, marginTop: 6 },
   statValue: { fontSize: 20, fontWeight: '900', color: colors.accent },
   statLabel: { fontSize: 12, fontWeight: '600', color: colors.muted },
+  messageButton: { alignSelf: 'stretch', marginTop: 6 },
   cardTitle: { fontSize: 16, fontWeight: '800', color: colors.heading },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   spotChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.chip, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
