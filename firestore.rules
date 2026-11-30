@@ -93,6 +93,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['reporterId', 'reportedId', 'chatId', 'reason', 'details', 'createdAt'])
         && request.resource.data.reporterId == request.auth.uid
         && request.resource.data.reportedId is string
+        && request.resource.data.reportedId.matches('[A-Za-z0-9-]{1,128}')
         && request.resource.data.reportedId != request.auth.uid
         && request.resource.data.chatId is string
         && request.resource.data.reason in ['spam', 'scam', 'harassment', 'inappropriate', 'other']
