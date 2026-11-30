@@ -142,6 +142,10 @@ const createApp = ({
   }));
 
   v1.delete('/me/chats', wrap(async (req, res) => {
+    // Same 5-minute window the app enforces before deleting an account. auth_time is in seconds.
+    if (!(now() - req.user.authTime * 1000 <= 5 * 60 * 1000)) {
+      throw new HttpError(403, 'recent_login_required', 'Please log out and log back in first.');
+    }
     await chats.deleteMyChats(req.user.uid);
     res.status(204).end();
   }));
