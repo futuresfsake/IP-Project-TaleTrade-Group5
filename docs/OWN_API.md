@@ -70,6 +70,7 @@ data and no network.
 |----------|--------------------|------------------|
 | `GET /v1/books/:id` | Book descriptions | Google Books (cached) + owner and listing counts; falls back to our stored title/author/cover |
 | `GET /v1/availability` | "N nearby" badges, Book Detail owners and map | Every library + listings + profiles + meetup spots |
+| `GET /v1/hidden-owners` | Leaving suspended and inactive readers off the map | Libraries + suspensions + account activity |
 | `GET /v1/spots`, `/v1/spots/:id` | Meetup spot picker, map | Curated spots + listing counts + distance |
 | `GET /v1/places/reverse` | Naming a pin dropped on the map | MapTiler geocoding |
 | `GET /v1/feed` | Feed → Community | Listings + owners + spots, with filters and paging |

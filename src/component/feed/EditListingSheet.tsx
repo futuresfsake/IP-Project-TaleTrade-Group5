@@ -21,9 +21,6 @@ import {
   toggleInList,
 } from '../../services/feedHelpers';
 import type { ApiSpot, FeedItem, ListingPatch, ListingStatus } from '../../types';
-
-/** Pinned places are identified by the server as pin-1, pin-2, ... */
-const isPin = (id: string) => id.startsWith('pin-');
 import { AppButton, BookCover, Chip } from './ui';
 import { dialog } from '../ui/AppDialog';
 
@@ -81,7 +78,9 @@ const EditListingSheet = ({ item, spots, saving, onClose, onSave, onRemove }: Ed
     if (status !== item.status) patch.status = status;
     const before = item.spots.map(s => s.id).join(',');
     if (spotIds.join(',') !== before) {
-      patch.spotIds = spotIds.filter(id => !isPin(id));
+      // Pins are told apart by their flag: a curated spot's id may also start with "pin-".
+      const pinIds = new Set(item.spots.filter(s => s.custom).map(s => s.id));
+      patch.spotIds = spotIds.filter(id => !pinIds.has(id));
       patch.customSpots = item.spots
         .filter(s => s.custom && spotIds.includes(s.id))
         .map(({ name, lat, lng }) => ({ name, lat, lng }));

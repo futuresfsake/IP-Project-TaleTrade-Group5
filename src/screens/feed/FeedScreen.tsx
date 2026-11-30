@@ -64,6 +64,9 @@ const FeedScreen = ({ navigation, route }: any) => {
   const [error, setError] = useState<string | null>(null);
   const cursorRef = useRef<number | null>(null);
   const requestRef = useRef(0);
+  // A first page or a next page in flight: only one next page is ever requested at a time.
+  const firstPageRef = useRef(false);
+  const nextPageRef = useRef(false);
 
   const [mine, setMine] = useState<MyListings | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -87,12 +90,16 @@ const FeedScreen = ({ navigation, route }: any) => {
     async (mode: 'initial' | 'refresh' | 'more') => {
       const id = mode === 'more' ? requestRef.current : ++requestRef.current;
       if (mode === 'more') {
-        if (cursorRef.current === null) return;
+        if (cursorRef.current === null || firstPageRef.current || nextPageRef.current) return;
+        nextPageRef.current = true;
         setLoadingMore(true);
-      } else if (mode === 'refresh') {
-        setRefreshing(true);
       } else {
-        setLoading(true);
+        // A new first page replaces any next page still in flight.
+        firstPageRef.current = true;
+        nextPageRef.current = false;
+        setLoadingMore(false);
+        if (mode === 'refresh') setRefreshing(true);
+        else setLoading(true);
       }
 
       try {
@@ -111,6 +118,8 @@ const FeedScreen = ({ navigation, route }: any) => {
         setError(messageOf(e));
       } finally {
         if (id === requestRef.current) {
+          if (mode === 'more') nextPageRef.current = false;
+          else firstPageRef.current = false;
           setLoading(false);
           setRefreshing(false);
           setLoadingMore(false);
@@ -122,6 +131,9 @@ const FeedScreen = ({ navigation, route }: any) => {
 
   const loadMine = useCallback(async (mode: 'initial' | 'refresh') => {
     requestRef.current += 1; // drop any community request still in flight
+    firstPageRef.current = false;
+    nextPageRef.current = false;
+    setLoadingMore(false);
     mode === 'refresh' ? setRefreshing(true) : setLoading(true);
     try {
       setMine(await getMyListings());

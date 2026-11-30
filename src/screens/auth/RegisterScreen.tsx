@@ -12,6 +12,7 @@ import {
 import { dialog } from '../../component/ui/AppDialog';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { registerUser } from '../../services/authService';
+import { validateRegistration } from '../../services/accountHelpers';
 import { AppButton, BackButton, Field } from '../../component/feed/ui';
 import { colors } from '../../theme/colors';
 
@@ -35,34 +36,14 @@ const RegisterScreen = ({ navigation }: any) => {
   };
 
   const handleRegister = async () => {
-    if (!email || !username || !birthday || !password || !confirmPassword) {
-      dialog.alert('Error', 'Please fill in all fields');
-      return;
-    }
-
-    const parts = birthday.split('-');
-    const month = parseInt(parts[0]);
-    const day = parseInt(parts[1]);
-
-    if (month < 1 || month > 12) {
-      dialog.alert('Invalid Date', 'Month must be between 01 and 12');
-      return;
-    }
-    if (day < 1 || day > 31) {
-      dialog.alert('Invalid Date', 'Day must be between 01 and 31');
-      return;
-    }
-    if (birthday.length < 10) {
-      dialog.alert('Invalid Date', 'Use MM-DD-YYYY format');
-      return;
-    }
-    if (password !== confirmPassword) {
-      dialog.alert('Error', 'Passwords do not match');
+    const problem = validateRegistration({ username, email, birthday, password, confirmPassword });
+    if (problem) {
+      dialog.alert(problem.title, problem.message);
       return;
     }
 
     try {
-      await registerUser(email, password, username, birthday);
+      await registerUser(email, password, username.trim(), birthday);
       dialog.alert('Success', 'Account created successfully!');
       // navigation.replace('PickAGenre');
     } catch (error: any) {
@@ -75,7 +56,8 @@ const RegisterScreen = ({ navigation }: any) => {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
+        // The bottom inset keeps the footer link above the phone's navigation buttons.
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -121,7 +103,7 @@ const RegisterScreen = ({ navigation }: any) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.cream },
-  content: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24 },
+  content: { flexGrow: 1, paddingHorizontal: 20 },
   topBar: { alignItems: 'flex-start', marginBottom: 16 },
   title: { fontSize: 30, fontWeight: '900', color: colors.heading },
   subtitle: { fontSize: 15, color: colors.muted, marginTop: 6 },

@@ -20,6 +20,7 @@ jest.mock('@react-native-firebase/firestore', () => ({
   getFirestore: jest.fn(),
   doc: jest.fn(),
   collection: jest.fn(),
+  collectionGroup: jest.fn(),
   getDoc: jest.fn(),
   getDocs: jest.fn(),
   setDoc: jest.fn(),

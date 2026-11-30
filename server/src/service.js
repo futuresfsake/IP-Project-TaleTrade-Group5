@@ -88,10 +88,18 @@ const createService = ({ store, bookProvider, now = Date.now, findInactive = asy
     return alive;
   };
 
-  /** Drops listings of inactive owners from what other readers see; the caller's own always stay. */
+  /** Which of these owners are suspended or inactive. The caller is never hidden from themselves. */
+  const hiddenAmong = async (ownerIds, viewerUid) => {
+    const others = Array.from(new Set(ownerIds)).filter(id => id !== viewerUid);
+    if (others.length === 0) return new Set();
+    const [suspended, inactive] = await Promise.all([store.listSuspended(), findInactive(others)]);
+    return new Set(others.filter(id => id in suspended || inactive.has(id)));
+  };
+
+  /** Drops listings of hidden owners from what other readers see; the caller's own always stay. */
   const fromActiveOwners = async (listings, viewerUid) => {
-    const inactive = await findInactive(listings.map(l => l.ownerId).filter(id => id !== viewerUid));
-    return listings.filter(l => !inactive.has(l.ownerId));
+    const hidden = await hiddenAmong(listings.map(l => l.ownerId), viewerUid);
+    return listings.filter(l => !hidden.has(l.ownerId));
   };
 
   const toFeedItems = async (listings, { uid, coords, wishlist = new Set() }) => {
@@ -140,13 +148,15 @@ const createService = ({ store, bookProvider, now = Date.now, findInactive = asy
      * Every owned book with its owners and where each can meet: their preferred spots plus the
      * spots and pins of their visible listings. Editions of one book are grouped together.
      */
-    async availability() {
-      const [rows, allListings, spots] = await Promise.all([
+    async availability(viewerUid) {
+      const [allRows, allListings, spots] = await Promise.all([
         store.listOwnedBooks(),
         store.listAllListings(),
         getSpots(),
       ]);
-      const listings = await fromActiveOwners(allListings);
+      const hidden = await hiddenAmong(allRows.map(r => r.ownerId), viewerUid);
+      const rows = allRows.filter(r => !hidden.has(r.ownerId));
+      const listings = await fromActiveOwners(allListings, viewerUid);
       const owners = await store.getUsers(rows.map(r => r.ownerId));
       const spotsById = new Map(spots.map(s => [s.id, s]));
 
@@ -209,6 +219,12 @@ const createService = ({ store, bookProvider, now = Date.now, findInactive = asy
           owners: Array.from(w.owners, ([id, entry]) => ownerDto(id, entry)),
         })),
       };
+    },
+
+    /** Book owners the caller should not be shown, for screens that read Firestore directly. */
+    async hiddenOwners(viewerUid) {
+      const rows = await store.listOwnedBooks();
+      return { ids: Array.from(await hiddenAmong(rows.map(r => r.ownerId), viewerUid)) };
     },
 
     // ------------------------------------------------------------------ locations

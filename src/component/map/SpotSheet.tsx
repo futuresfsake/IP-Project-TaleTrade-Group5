@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, Image, TextInput,
 } from 'react-native';
@@ -26,6 +26,8 @@ interface SpotSheetProps {
   /** Book ids on the current user's wishlist (already read by the map screen). */
   wishlistIds: string[];
   currentUserId?: string;
+  /** Suspended and inactive owners, left out of the list. */
+  hiddenOwnerIds?: ReadonlySet<string>;
   /** Distance from the user in km, when their position is known. */
   distanceKm?: number;
   bottomOffset: number;
@@ -35,7 +37,7 @@ interface SpotSheetProps {
 }
 
 const SpotSheet = ({
-  spot, wishlistIds, currentUserId, distanceKm, bottomOffset, onClose, onOpenBook, onOpenOwner,
+  spot, wishlistIds, currentUserId, hiddenOwnerIds, distanceKm, bottomOffset, onClose, onOpenBook, onOpenOwner,
 }: SpotSheetProps) => {
   const [rows, setRows] = useState<SpotBook[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,15 +48,25 @@ const SpotSheet = ({
   const [expanded, setExpanded] = useState<string | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
 
+  const latestLoad = useRef(0);
+
   const load = useCallback(async () => {
+    const request = ++latestLoad.current;
+    // A slow answer for a previously opened spot must not replace this one's books.
+    const stale = () => request !== latestLoad.current;
+    setRows([]);
     setLoading(true);
     setError(false);
+    // Feed posts can name spots their owner has not saved in Settings.
+    const listedRequest = getSpotListings(spot.id).catch(() => []);
     try {
-      const [owned, listed] = await Promise.all([
-        getBooksAtSpot(spot.id),
-        // Feed posts can name spots their owner has not saved in Settings.
-        getSpotListings(spot.id).catch(() => []),
-      ]);
+      const owned = await getBooksAtSpot(spot.id);
+      if (stale()) return;
+      setRows(owned);
+      // Show these without waiting for the API.
+      if (owned.length > 0) setLoading(false);
+      const listed = await listedRequest;
+      if (stale()) return;
       setRows([
         ...owned,
         ...listed.map(l => ({
@@ -65,9 +77,10 @@ const SpotSheet = ({
           ownerId: l.owner.id,
         })),
       ]);
+      setLoading(false);
     } catch {
+      if (stale()) return;
       setError(true);
-    } finally {
       setLoading(false);
     }
   }, [spot.id]);
@@ -106,8 +119,13 @@ const SpotSheet = ({
 
   // Regrouped locally, so a wishlist refresh re-sorts without re-reading Firestore.
   const books = useMemo(
-    () => groupBooksByBookId(rows, wishlistIds, currentUserId),
-    [rows, wishlistIds, currentUserId],
+    () =>
+      groupBooksByBookId(
+        rows.filter(r => !hiddenOwnerIds?.has(r.ownerId)),
+        wishlistIds,
+        currentUserId,
+      ),
+    [rows, hiddenOwnerIds, wishlistIds, currentUserId],
   );
   const matches = useMemo(() => filterBooks(books, search), [books, search]);
   const visible = matches.slice(0, shown);

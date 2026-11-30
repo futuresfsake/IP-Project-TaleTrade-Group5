@@ -23,67 +23,57 @@ const GENRE_QUERY_MAP: {[key: string]: string} = {
   'Historical Fiction': 'historical fiction',
 };
 
+/** One Google Books query. Throws when it fails, so screens can tell that from "no results". */
+const fetchVolumes = async (query: string, maxResults: number): Promise<any[]> => {
+  const response = await fetch(
+    `${BASE_URL}?q=${encodeURIComponent(query)}&maxResults=${maxResults}&key=${GOOGLE_BOOKS_API_KEY}`
+  );
+  if (!response.ok) throw new Error(`Google Books responded ${response.status}`);
+  const data = await response.json();
+  return data.items ?? [];
+};
+
 export const fetchBooksByGenre = async (genre: string, maxResults = 10) => {
-  try {
-    const query = GENRE_QUERY_MAP[genre] || genre;
-    const response = await fetch(
-      `${BASE_URL}?q=${encodeURIComponent(query)}&maxResults=${maxResults}&key=${GOOGLE_BOOKS_API_KEY}`
-    );
-    const data = await response.json();
+  const items = await fetchVolumes(GENRE_QUERY_MAP[genre] || genre, maxResults);
+
+  // WE KEEP THE RAW STRUCTURE BUT FIX THE IMAGE SECURITY
+  return items.map((item: any) => {
+    // 1. We keep volumeInfo so your HomeScreen doesn't "vanish"
+    const volumeInfo = item.volumeInfo || {};
     
-    if (!data.items) return [];
+    // 2. We specifically target the thumbnail inside the object
+    if (volumeInfo.imageLinks && volumeInfo.imageLinks.thumbnail) {
+      // THE APK FIX: Convert http to https
+      volumeInfo.imageLinks.thumbnail = volumeInfo.imageLinks.thumbnail.replace('http://', 'https://');
+    }
 
-    // WE KEEP THE RAW STRUCTURE BUT FIX THE IMAGE SECURITY
-    return data.items.map((item: any) => {
-      // 1. We keep volumeInfo so your HomeScreen doesn't "vanish"
-      const volumeInfo = item.volumeInfo || {};
-      
-      // 2. We specifically target the thumbnail inside the object
-      if (volumeInfo.imageLinks && volumeInfo.imageLinks.thumbnail) {
-        // THE APK FIX: Convert http to https
-        volumeInfo.imageLinks.thumbnail = volumeInfo.imageLinks.thumbnail.replace('http://', 'https://');
-      }
-
-      // Return the item exactly as the Home Screen expects it
-      return item; 
-    });
-  } catch (error) {
-    console.error("Fetch Error:", error);
-    return [];
-  }
+    // Return the item exactly as the Home Screen expects it
+    return item;
+  });
 };
 
 
 
 export const searchBooks = async (query: string, maxResults = 20) => {
   if (!query.trim()) return [];
-  
-  try {
-    const response = await fetch(
-      `${BASE_URL}?q=${encodeURIComponent(query)}&maxResults=${maxResults}&key=${GOOGLE_BOOKS_API_KEY}`
-    );
-    const data = await response.json();
-    if (!data.items) return [];
 
-    // This strips out volumeInfo and returns a clean, flat list of properties
-    return data.items.map((item: any) => {
-      const volumeInfo = item.volumeInfo || {};
-      const identifiers = volumeInfo.industryIdentifiers || [];
-      const isbnObj = identifiers.find((id: any) => id.type === 'ISBN_13') || 
-                      identifiers.find((id: any) => id.type === 'ISBN_10');
+  const items = await fetchVolumes(query, maxResults);
 
-      return {
-        id: item.id,
-        title: volumeInfo.title || 'Untitled Book',
-        authors: volumeInfo.authors || ['Unknown Author'],
-        publisher: volumeInfo.publisher || 'Unknown Publisher',
-        description: volumeInfo.description || 'No description available.',
-        thumbnail: volumeInfo.imageLinks?.thumbnail ? volumeInfo.imageLinks.thumbnail.replace('http://', 'https://') : undefined,
-        isbn: isbnObj ? isbnObj.identifier : undefined,
-      };
-    });
-  } catch (error) {
-    console.error("Search Service API Error:", error);
-    return [];
-  }
+  // This strips out volumeInfo and returns a clean, flat list of properties
+  return items.map((item: any) => {
+    const volumeInfo = item.volumeInfo || {};
+    const identifiers = volumeInfo.industryIdentifiers || [];
+    const isbnObj = identifiers.find((id: any) => id.type === 'ISBN_13') || 
+                    identifiers.find((id: any) => id.type === 'ISBN_10');
+
+    return {
+      id: item.id,
+      title: volumeInfo.title || 'Untitled Book',
+      authors: volumeInfo.authors || ['Unknown Author'],
+      publisher: volumeInfo.publisher || 'Unknown Publisher',
+      description: volumeInfo.description || 'No description available.',
+      thumbnail: volumeInfo.imageLinks?.thumbnail ? volumeInfo.imageLinks.thumbnail.replace('http://', 'https://') : undefined,
+      isbn: isbnObj ? isbnObj.identifier : undefined,
+    };
+  });
 };

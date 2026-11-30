@@ -98,8 +98,13 @@ const createApp = ({
   }));
 
   /** Who has which book, and where. Search badges and Book Detail both read this. */
-  v1.get('/availability', wrap(async (_req, res) => {
-    res.json(await service.availability());
+  v1.get('/availability', wrap(async (req, res) => {
+    res.json(await service.availability(req.user.uid));
+  }));
+
+  /** Suspended and inactive owners, without saying which is which. */
+  v1.get('/hidden-owners', wrap(async (req, res) => {
+    res.json(await service.hiddenOwners(req.user.uid));
   }));
 
   // ---- Books

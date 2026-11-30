@@ -16,7 +16,7 @@ import {
 } from '../../services/map/meetupService';
 import type { GroupedBook } from '../../services/map/meetupService';
 import SpotSheet from '../../component/map/SpotSheet';
-import { getSpots as getListedSpots } from '../../services/feedService';
+import { getHiddenOwnerIds, getSpots as getListedSpots } from '../../services/feedService';
 import SpotList from '../../component/map/SpotList';
 import { getUserLocation, haversineKm, sortByDistance } from '../../services/map/locationService';
 import type { Coords } from '../../services/map/locationService';
@@ -48,11 +48,17 @@ const MapScreen = ({ navigation, route }: any) => {
   const pins: PinnedPlace[] = route?.params?.pins ?? [];
 
   const [spots, setSpots] = useState<MeetupSpot[]>([]);
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  // Books per spot from saved preferences, and Feed posts per spot from the API.
+  const [ownerCounts, setOwnerCounts] = useState<Record<string, number>>({});
+  const [listedCounts, setListedCounts] = useState<Record<string, number>>({});
   const [wishlistCounts, setWishlistCounts] = useState<Record<string, number>>({});
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [bookSpotIds, setBookSpotIds] = useState<string[] | null>(null);
   const loadedOnce = useRef(false);
+  const latestLoad = useRef(0);
+  // Suspended and inactive owners; the ref lets a reload use them without being recreated.
+  const hiddenRef = useRef<ReadonlySet<string>>(new Set<string>());
+  const [hiddenOwners, setHiddenOwners] = useState(hiddenRef.current);
   // On Android a marker tap is also delivered to the map's onPress right after it.
   // Without this guard that second event closes the sheet the marker just opened.
   const lastMarkerPress = useRef(0);
@@ -69,8 +75,36 @@ const MapScreen = ({ navigation, route }: any) => {
 
   const [selected, setSelected] = useState<MeetupSpot | null>(null);
 
+  /**
+   * What only the TaleTrade API knows. It is applied when it arrives, so a slow or unreachable
+   * API never holds up the map.
+   */
+  const addApiData = useCallback(async (load: number, wishlist: string[], uid?: string) => {
+    getListedSpots()
+      .then(listed => {
+        if (load !== latestLoad.current) return;
+        setListedCounts(Object.fromEntries(listed.map(s => [s.id, s.listingCount ?? 0])));
+      })
+      .catch(() => {});
+    try {
+      const hidden = new Set(await getHiddenOwnerIds());
+      const previous = hiddenRef.current;
+      const unchanged = hidden.size === previous.size && [...hidden].every(id => previous.has(id));
+      if (load !== latestLoad.current || unchanged) return;
+      hiddenRef.current = hidden;
+      setHiddenOwners(hidden);
+      const availability = await getSpotAvailability(wishlist, uid, hidden);
+      if (load !== latestLoad.current) return;
+      setOwnerCounts(availability.counts);
+      setWishlistCounts(availability.wishlistCounts);
+    } catch {
+      // Optional: the map still works when the TaleTrade API is unreachable.
+    }
+  }, []);
+
   // `silent` refreshes in the background without replacing the map with a spinner.
   const loadSpots = useCallback(async (silent = false) => {
+    const load = ++latestLoad.current;
     if (!silent) {
       setLoading(true);
       setError(null);
@@ -81,29 +115,24 @@ const MapScreen = ({ navigation, route }: any) => {
       }
       const uid = getAuth().currentUser?.uid;
       const wishlist = uid ? await getWishlistBookIds(uid) : [];
-      const [activeSpots, availability, listed] = await Promise.all([
+      const [activeSpots, availability] = await Promise.all([
         getActiveSpots(),
-        getSpotAvailability(wishlist, uid),
-        // Optional: the map still works when the TaleTrade API is unreachable.
-        getListedSpots().catch(() => []),
+        getSpotAvailability(wishlist, uid, hiddenRef.current),
       ]);
-      // A pin counts at least the Feed posts at that spot, even if no owner saved it in Settings.
-      const merged = { ...availability.counts };
-      listed.forEach(s => {
-        merged[s.id] = Math.max(merged[s.id] ?? 0, s.listingCount ?? 0);
-      });
+      if (load !== latestLoad.current) return;
       setSpots(activeSpots);
-      setCounts(merged);
+      setOwnerCounts(availability.counts);
       setWishlistCounts(availability.wishlistCounts);
       setWishlistIds(wishlist);
       setError(null);
       loadedOnce.current = true;
+      addApiData(load, wishlist, uid);
     } catch (e: any) {
       if (!silent) setError(e?.message || 'Could not load meetup spots.');
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [addApiData]);
 
   // Load on first focus, then refresh quietly each time the tab regains focus
   // (spots/wishlist/books may have changed elsewhere).
@@ -125,13 +154,13 @@ const MapScreen = ({ navigation, route }: any) => {
       setBookSpotIds(filterSpotIds);
       return;
     }
-    getSpotIdsForBook(filterBookId)
+    getSpotIdsForBook(filterBookId, hiddenOwners)
       .then(ids => !cancelled && setBookSpotIds(ids))
       .catch(() => !cancelled && setBookSpotIds([]));
     return () => {
       cancelled = true;
     };
-  }, [filterBookId, filterSpotIds, route?.params?.pins]);
+  }, [filterBookId, filterSpotIds, route?.params?.pins, hiddenOwners]);
 
   const locate = useCallback(async (userInitiated: boolean) => {
     const result = await getUserLocation();
@@ -186,6 +215,15 @@ const MapScreen = ({ navigation, route }: any) => {
   const openOwner = (ownerId: string) => {
     navigation.navigate('UserProfileView', { userId: ownerId, hideHeader: true });
   };
+
+  // A spot counts at least its Feed posts, even if no owner saved it in Settings.
+  const counts = useMemo(() => {
+    const merged = { ...ownerCounts };
+    Object.entries(listedCounts).forEach(([id, n]) => {
+      merged[id] = Math.max(merged[id] ?? 0, n);
+    });
+    return merged;
+  }, [ownerCounts, listedCounts]);
 
   const visibleSpots = useMemo(
     () => (filterBookId && bookSpotIds ? spots.filter(s => bookSpotIds.includes(s.id)) : spots),
@@ -372,6 +410,7 @@ const MapScreen = ({ navigation, route }: any) => {
           spot={selected}
           distanceKm={distances?.[selected.id]}
           wishlistIds={wishlistIds}
+          hiddenOwnerIds={hiddenOwners}
           currentUserId={getAuth().currentUser?.uid}
           bottomOffset={SHEET_BOTTOM}
           onClose={() => setSelected(null)}
