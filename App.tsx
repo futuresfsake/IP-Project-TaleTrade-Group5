@@ -18,6 +18,7 @@ import { DialogHost } from './src/component/ui/AppDialog';
 import ChooseSpotsScreen from './src/screens/feed/ChooseSpotsScreen';
 import ChatScreen from './src/screens/chat/ChatScreen';
 import NotificationHost from './src/component/chat/NotificationHost';
+import { finishPendingUnregister } from './src/services/notificationService';
 
 // Development-only warning banner: hide the map library's own style notices.
 LogBox?.ignoreLogs(['MapLibre Native']);
@@ -31,6 +32,11 @@ const App = () => {
   const [navigationReady, setNavigationReady] = useState(false);
 
   const openChat = useCallback((peerId: string) => navigationRef.navigate('Chat', { peerId }), []);
+
+  // A sign-out made offline is completed on a later launch.
+  useEffect(() => {
+    if (!initializing && !user) finishPendingUnregister();
+  }, [initializing, user]);
 
   useEffect(() => {
     const auth = getAuth();
