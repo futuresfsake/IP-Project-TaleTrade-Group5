@@ -162,6 +162,12 @@ describe('admin access', () => {
     expect((await get('/overview')).status).toBe(503);
   });
 
+  it("sends the site's address to the dashboard", async () => {
+    const { call } = await setup({ signIn: false });
+    const res = await call('GET', '/', { token: null });
+    expect([res.status, res.headers.location]).toEqual([302, '/admin/']);
+  });
+
   it('serves the dashboard with a strict content policy', async () => {
     const { call } = await setup();
     const page = await call('GET', '/admin/', { token: null });

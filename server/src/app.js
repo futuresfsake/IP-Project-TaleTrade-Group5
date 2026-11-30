@@ -54,6 +54,8 @@ const createApp = ({
   app.use(express.json({ limit: '10kb' }));
 
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+  // A browser opening the site's address is looking for the dashboard.
+  app.get('/', (_req, res) => res.redirect('/admin/'));
 
   const v1 = express.Router();
   v1.use(createRateLimiter({ now, limit: IP_LIMIT, ...ipRateLimit })); // coarse per-IP guard before auth work

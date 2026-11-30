@@ -90,6 +90,7 @@ src/api/private.ts
 .env
 
 # Firebase Admin service-account credentials (never commit)
+.env.production
 serviceAccount*.json
 *-firebase-adminsdk-*.json
 

@@ -29,6 +29,10 @@ makes TaleTrade's API the product surface and treats Google Books as just one up
 4. Add a push-notification hook (FCM, see `BACKLOG.md`) when a listing becomes `reserved`.
 5. Publish an OpenAPI file generated from the validators.
 
+## Deploy
+
+Hosting on the DCISM server: [DEPLOY.md](DEPLOY.md).
+
 ## Run it
 
 ```powershell
