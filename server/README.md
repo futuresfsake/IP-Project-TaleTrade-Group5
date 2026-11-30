@@ -130,8 +130,8 @@ The app writes messages straight to Firestore (see `firestore.rules`). The API h
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/v1/chats/:chatId/notify` | Body `{ messageId }`. Sends a push (sender's name, up to 120 characters of the stored text) to the other participant's devices. Sender only, messages under 5 minutes old, once per message. `200 { delivered }`; `403`, `404 message_not_found`, `503 push_unavailable` (demo mode). |
-| `DELETE` | `/v1/me/chats` | Deletes the caller's chats, for both participants, and their push tokens (used by Delete account). `204`. |
+| `POST` | `/v1/chats/:chatId/notify` | Body `{ messageId }`. Sends a push (sender's name, up to 120 characters of the stored text) to the other participant's devices. Sender only, messages under 5 minutes old, once per message; nothing is sent if either reader has blocked the other. `200 { delivered }`; `403`, `404 message_not_found`, `503 push_unavailable` (demo mode). |
+| `DELETE` | `/v1/me/chats` | Deletes the caller's chats, for both participants, and their push tokens (used by Delete account). Reported chats are kept for review. Needs a sign-in from the last 5 minutes. `204`; `403 recent_login_required`; `503 chats_unavailable` (demo mode). |
 
 Push uses Firebase Cloud Messaging through the same service account. Tokens are read from `Users/{uid}/fcmTokens`, and ones FCM reports as dead are removed. Sent notifications are recorded in `Chats/{chatId}/notified`, which only this API can access.
 
