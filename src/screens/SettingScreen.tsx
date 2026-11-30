@@ -5,6 +5,9 @@ import {
   Platform, Image, ActivityIndicator,
   Linking, PermissionsAndroid,
 } from 'react-native';
+import { clearChatPeerCache, deleteMyChats } from '../services/chatService';
+import { unregisterPush } from '../services/notificationService';
+import { deleteMyBlockList } from '../services/safetyService';
 import { dialog } from '../component/ui/AppDialog';
 import { ChevronRight, User, Trash2, CheckCircle, LogOut } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -216,7 +219,13 @@ const SettingScreen = ({ navigation }: any) => {
   const handleLogout = () => {
     dialog.alert("Log Out", "Are you sure? 🥺", [
       { text: "Stay", style: "cancel" },
-      { text: "Log Out", style: "destructive", onPress: () => firebaseSignOut(getAuth()) }
+      { text: "Log Out", style: "destructive", onPress: async () => {
+        const uid = getAuth().currentUser?.uid;
+        // Stop this device receiving the account's notifications while still signed in.
+        if (uid) await unregisterPush(uid);
+        clearChatPeerCache();
+        await firebaseSignOut(getAuth());
+      } }
     ]);
   };
 
@@ -241,10 +250,11 @@ const SettingScreen = ({ navigation }: any) => {
           // so they go first. If that fails, nothing has been deleted yet.
           try {
             await deleteMyListings();
+            await deleteMyChats();
           } catch (error) {
             // An app with no API address has no Feed to clean up.
             if (!(error instanceof ApiError && error.code === 'not_configured')) {
-              dialog.alert("Could not delete account", "Your Feed posts could not be removed, so nothing was deleted. Check your connection and try again.");
+              dialog.alert("Could not delete account", "Your Feed posts and messages could not be removed, so your account was not deleted. Check your connection and try again.");
               return;
             }
           }
@@ -266,6 +276,7 @@ const SettingScreen = ({ navigation }: any) => {
             await batch.commit();
           }
 
+          await deleteMyBlockList(user.uid);
           await AsyncStorage.removeItem('user_profile_image');
           await deleteUser(user);
         } catch { 

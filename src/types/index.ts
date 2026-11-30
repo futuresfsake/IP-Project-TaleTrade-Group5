@@ -33,6 +33,36 @@ export interface SpotBook {
 }
 
 // ---------------------------------------------------------------------------
+// Messaging (Chats/{uidA_uidB})
+// ---------------------------------------------------------------------------
+
+export interface ChatSummary {
+  id: string;
+  participants: string[];
+  lastMessage: { id: string; text: string; senderId: string };
+  lastMessageAt: number;
+  /** When each reader last opened the conversation, by uid. */
+  readAt: Record<string, number>;
+}
+
+export interface ChatMessage {
+  id: string;
+  senderId: string;
+  text: string;
+  sentAt: number;
+  /** Not yet accepted by the server. */
+  pending: boolean;
+}
+
+export interface ChatPeer {
+  id: string;
+  username: string;
+  photoURL: string | null;
+}
+
+export type ReportReason = 'spam' | 'scam' | 'harassment' | 'inappropriate' | 'other';
+
+// ---------------------------------------------------------------------------
 // TaleTrade API (server/): Feed, listings and enriched book / location details
 // ---------------------------------------------------------------------------
 

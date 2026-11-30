@@ -1,7 +1,7 @@
 // Community Feed post: owner, book, availability, meetup spot and actions.
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Bookmark, ChevronRight, MapPin, Repeat } from 'lucide-react-native';
+import { Bookmark, ChevronRight, MapPin, MessageCircle, Repeat } from 'lucide-react-native';
 import { colors, shadow } from '../../theme/colors';
 import { formatDistance } from '../../services/map/locationService';
 import { CONDITION_LABELS, describeExchange, spotSummary, timeAgo } from '../../services/feedHelpers';
@@ -14,12 +14,14 @@ interface ListingCardProps {
   onOpenOwner: (item: FeedItem) => void;
   onRequestMeetup: (item: FeedItem) => void;
   onSave: (item: FeedItem) => void;
+  /** Shortcut to chat with the owner of someone else's post. */
+  onMessage?: (item: FeedItem) => void;
   /** Shown instead of the save button when the post is the viewer's own. */
   onEdit?: (item: FeedItem) => void;
   now?: number;
 }
 
-const ListingCard = ({ item, onOpenBook, onOpenOwner, onRequestMeetup, onSave, onEdit, now }: ListingCardProps) => {
+const ListingCard = ({ item, onOpenBook, onOpenOwner, onRequestMeetup, onSave, onMessage, onEdit, now }: ListingCardProps) => {
   const { owner, book } = item;
 
   return (
@@ -85,6 +87,16 @@ const ListingCard = ({ item, onOpenBook, onOpenOwner, onRequestMeetup, onSave, o
       </TouchableOpacity>
 
       {item.note ? <Text style={styles.note}>“{item.note}”</Text> : null}
+
+      {!item.isMine && onMessage ? (
+        <AppButton
+          small
+          label="Message"
+          icon={<MessageCircle color={colors.white} size={16} />}
+          onPress={() => onMessage(item)}
+          testID={`message-${item.id}`}
+        />
+      ) : null}
 
     </View>
   );

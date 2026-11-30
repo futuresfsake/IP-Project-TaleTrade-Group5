@@ -9,6 +9,7 @@ const { createApp } = require('./app');
 const { createFirestoreStore } = require('./store/firestoreStore');
 const { createGoogleBooksProvider } = require('./bookProvider');
 const { createMapTilerProvider } = require('./placeProvider');
+const { createFcmPusher } = require('./pushProvider');
 
 initializeApp({ credential: applicationDefault() });
 
@@ -17,6 +18,7 @@ const app = createApp({
   bookProvider: createGoogleBooksProvider({ apiKey: process.env.GOOGLE_BOOKS_API_KEY }),
   placeProvider: createMapTilerProvider({ apiKey: process.env.MAPTILER_API_KEY }),
   verifyToken: token => getAuth().verifyIdToken(token),
+  pusher: createFcmPusher(),
   trustProxy: Number(process.env.TRUST_PROXY) || 0,
 });
 

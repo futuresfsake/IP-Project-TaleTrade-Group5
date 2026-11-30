@@ -3,9 +3,10 @@
  * In-memory implementation of the store interface. Used by the test-suite and handy for
  * local experiments; the production implementation is firestoreStore.js.
  */
-const createMemoryStore = ({ spots = [], users = {}, myBooks = {}, wishlists = {}, owners = {}, listings = [] } = {}) => {
+const createMemoryStore = ({ spots = [], users = {}, myBooks = {}, wishlists = {}, owners = {}, listings = [], chats = {}, pushTokens = {} } = {}) => {
   const listingMap = new Map(listings.map(l => [l.id, { ...l }]));
   const ownerCounts = { ...owners };
+  const notified = new Set();
 
   return {
     async getSpots() {
@@ -80,7 +81,29 @@ const createMemoryStore = ({ spots = [], users = {}, myBooks = {}, wishlists = {
     async deleteListings(ids) {
       ids.forEach(id => listingMap.delete(id));
     },
+    async getChatMessage(chatId, messageId) {
+      const message = chats[chatId]?.messages?.[messageId];
+      return message ? { ...message } : null;
+    },
+    async claimNotification(chatId, messageId) {
+      const key = `${chatId}/${messageId}`;
+      if (notified.has(key)) return false;
+      notified.add(key);
+      return true;
+    },
+    async listPushTokens(uid) {
+      return [...(pushTokens[uid] || [])];
+    },
+    async deletePushTokens(uid, tokens) {
+      pushTokens[uid] = (pushTokens[uid] || []).filter(t => !tokens.includes(t));
+    },
+    async deleteChatsOfUser(uid) {
+      Object.keys(chats)
+        .filter(id => id.split('_').includes(uid))
+        .forEach(id => delete chats[id]);
+    },
     // Test helpers.
+    _chatIds: () => Object.keys(chats),
     _listings: () => [...listingMap.values()],
     _removeMyBook(uid, bookId) {
       myBooks[uid] = (myBooks[uid] || []).filter(b => b.bookId !== bookId);

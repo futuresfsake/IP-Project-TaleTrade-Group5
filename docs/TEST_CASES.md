@@ -111,7 +111,26 @@ real account, and clean up afterwards. Meetup spots must already exist in Firest
 | TC-28 | Settings loads | Profile → Settings, scroll down | Fields are filled; Save, Log out and Delete are reachable | Pass (demo) |
 | TC-29 | Save profile | Change bio and photo, Save, reopen | The new values stay | Not run |
 | TC-30 | Discard changes | Change a field, go back, Discard, reopen | The old values return | Not run |
-| TC-31 | Messages | Open the Messages tab | "Messaging is coming soon" with a Feed button | Pass (demo) |
+| TC-31 | Empty Messages | Open the Messages tab with no chats | "No messages yet" with a Feed button | Not run |
+
+### Messaging (two accounts, A and B; deploy the Firestore rules first)
+
+| ID | Test case | Steps | Expected result | Result |
+|---|---|---|---|---|
+| TC-35 | Start a chat | A opens B's profile, taps "Send message" and sends text | The message appears; Messages lists the chat | Not run |
+| TC-36 | Owner list entry | Open a book B owns and tap the message button | The chat with B opens | Not run |
+| TC-37 | Receive | B opens the app | The Messages tab shows a count; the chat is bold until opened | Not run |
+| TC-38 | Typing and Seen | Both open the chat; B types, then A sends | A sees "typing…"; A's message shows "Seen" | Not run |
+| TC-39 | Offline | A turns off the network and sends, then reconnects | "Sending…" until it is delivered | Not run |
+| TC-40 | Push | With the API running, B puts the app in the background and A sends | B gets a notification; tapping it opens the chat | Not run |
+| TC-41 | In-app banner | B is on another screen and A sends | A banner appears; tapping it opens the chat | Not run |
+| TC-42 | Sign out | B logs out and A sends | B's phone gets no notification | Not run |
+| TC-43 | Delete account | A deletes the account | The chat disappears for B | Not run |
+| TC-44 | Feed shortcut | A taps "Message" on B's post | The chat opens; ready-made messages name the book | Not run |
+| TC-45 | Ready-made message | Tap "Is … still available?" | The text fills the box and is sent only after tapping Send | Not run |
+| TC-46 | Block | A blocks B from the chat menu; B tries to send | A sees a blocked notice; B is told they can't send | Not run |
+| TC-47 | Unblock | A taps "Unblock" and B sends again | The message arrives | Not run |
+| TC-48 | Report | A reports B with a reason | "Report sent"; a document appears in `Reports` | Not run |
 
 ### API turned off
 
@@ -128,7 +147,7 @@ counts, title punctuation and rate limits. It does not tap through the app.
 
 ## Known limits (no need to report)
 
-- Messages is a placeholder.
+- Messages are not end-to-end encrypted. Push notifications are Android only and need the API running.
 - The edit screen cannot change condition, exchange type or note.
 - "Wishlist matches" only matches the exact same edition.
 

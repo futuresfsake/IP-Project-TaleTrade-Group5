@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-30 — Messaging
+
+- The Messages tab lists conversations with previews and unread markers; the tab shows an unread count.
+- New chat screen: live messages, typing indicator, "Seen" receipts and older messages on scroll.
+- "Send message" on a reader's profile and a message button next to each book owner.
+- Push notifications for new messages (Android), with an in-app banner while the app is open.
+- New API endpoints `POST /v1/chats/:chatId/notify` and `DELETE /v1/me/chats`; Delete account removes chats.
+- New `Chats` Firestore rules (deploy them) and a new native dependency, `@react-native-firebase/messaging` (rebuild the app).
+- No end-to-end encryption.
+- Block and report from a chat's menu; a Message button on Feed posts; ready-made messages above the text box.
+
 ## 2026-11-27 — Review fixes
 
 - Delete account removes the user's Feed posts (`DELETE /v1/me/listings`, new); spot and book counts ignore listings whose book left the library.

@@ -4,6 +4,7 @@ const { ApiError } = require('./errors');
 const { createAuthMiddleware } = require('./auth');
 const { createRateLimiter } = require('./rateLimit');
 const { createService } = require('./service');
+const { createChatService } = require('./chatService');
 const { parseCoords, parseFeedQuery } = require('./validation');
 const { ApiError: HttpError } = require('./errors');
 const { badRequest } = require('./errors');
@@ -21,6 +22,7 @@ const IP_LIMIT = 1200;
  *   store         - data layer (firestoreStore in production, memoryStore in tests)
  *   bookProvider  - { getBook(id) } upstream book metadata
  *   verifyToken   - (idToken) => Promise<{ uid }>; Firebase Admin's verifyIdToken in production
+ *   pusher        - { send(message) } push sender; notifications are off without it
  *   rateLimit     - per-user limiter options; ipRateLimit - the pre-auth, per-address ones
  *   trustProxy    - number of reverse proxies in front of the server (0 when exposed directly)
  */
@@ -33,8 +35,10 @@ const createApp = ({
   rateLimit = {},
   ipRateLimit = {},
   trustProxy = 0,
+  pusher,
 }) => {
   const service = createService({ store, bookProvider, now });
+  const chats = createChatService({ store, pusher, now });
   const app = express();
   app.disable('x-powered-by');
   // Behind a proxy, req.ip is the proxy's address unless Express is told to look past it.
@@ -119,6 +123,16 @@ const createApp = ({
 
   v1.delete('/listings/:id', wrap(async (req, res) => {
     await service.deleteListing(req.user.uid, req.params.id);
+    res.status(204).end();
+  }));
+
+  // ---- Messaging (the app writes the messages themselves to Firestore)
+  v1.post('/chats/:chatId/notify', wrap(async (req, res) => {
+    res.json(await chats.notify(req.user.uid, req.params.chatId, req.body));
+  }));
+
+  v1.delete('/me/chats', wrap(async (req, res) => {
+    await chats.deleteMyChats(req.user.uid);
     res.status(204).end();
   }));
 

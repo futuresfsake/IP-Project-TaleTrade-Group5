@@ -45,6 +45,102 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // 1-to-1 conversations. The id is both uids, sorted and joined with "_", so membership
+    // comes from the path. Conversations and messages are deleted only by the TaleTrade API.
+    match /Chats/{chatId} {
+      allow get: if isMember(chatId);
+      // The app lists chats with participants array-contains <own uid>.
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
+
+      allow create: if isMember(chatId)
+        && request.resource.data.participants == chatId.split('_')
+        && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0] < request.resource.data.participants[1]
+        && validSend(chatId)
+        && request.resource.data.readAt.keys().hasOnly([request.auth.uid]);
+
+      allow update: if isMember(chatId)
+        && request.resource.data.participants == resource.data.participants
+        && request.resource.data.readAt.diff(resource.data.readAt).affectedKeys().hasOnly([request.auth.uid])
+        && (markingRead() || (validSend(chatId) && notTooSoon()));
+
+      match /Messages/{messageId} {
+        allow read: if isMember(chatId);
+        // Only together with the conversation summary, which carries the rate limit.
+        allow create: if isMember(chatId)
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'sentAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && validText(request.resource.data.text)
+          && request.resource.data.sentAt == request.time
+          && getAfter(/databases/$(database)/documents/Chats/$(chatId)).data.lastMessage.id == messageId;
+        allow update, delete: if false;
+      }
+
+      match /typing/{userId} {
+        allow read: if isMember(chatId);
+        allow create, update: if isMember(chatId) && isUser(userId) && notBlocked(chatId)
+          && request.resource.data.keys().hasOnly(['at'])
+          && request.resource.data.at == request.time;
+        allow delete: if isMember(chatId) && isUser(userId);
+      }
+    }
+
+    // Reports about readers: signed-in users file them; only the project team (console) reads them.
+    match /Reports/{reportId} {
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['reporterId', 'reportedId', 'chatId', 'reason', 'details', 'createdAt'])
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.reportedId is string
+        && request.resource.data.reportedId != request.auth.uid
+        && request.resource.data.chatId is string
+        && request.resource.data.reason in ['spam', 'scam', 'harassment', 'inappropriate', 'other']
+        && request.resource.data.details is string
+        && request.resource.data.details.size() <= 500
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+
+    function isMember(chatId) {
+      return isSignedIn() && request.auth.uid in chatId.split('_');
+    }
+
+    function validText(text) {
+      return text is string && text.size() > 0 && text.size() <= 2000;
+    }
+
+    // The summary must describe a message that is being created in the same write.
+    function validSend(chatId) {
+      let data = request.resource.data;
+      let message = /databases/$(database)/documents/Chats/$(chatId)/Messages/$(data.lastMessage.id);
+      return notBlocked(chatId)
+        && data.keys().hasOnly(['participants', 'lastMessage', 'lastMessageAt', 'readAt'])
+        && data.lastMessage.keys().hasOnly(['id', 'text', 'senderId'])
+        && data.lastMessage.senderId == request.auth.uid
+        && validText(data.lastMessage.text)
+        && data.lastMessageAt == request.time
+        && !exists(message)
+        && getAfter(message).data.senderId == request.auth.uid
+        && getAfter(message).data.text == data.lastMessage.text;
+    }
+
+    // Neither reader has blocked the other (Users/{uid}/blocked/{otherUid}).
+    function notBlocked(chatId) {
+      let ids = chatId.split('_');
+      return !exists(/databases/$(database)/documents/Users/$(ids[0])/blocked/$(ids[1]))
+        && !exists(/databases/$(database)/documents/Users/$(ids[1])/blocked/$(ids[0]));
+    }
+
+    // One reader's messages must be at least half a second apart.
+    function notTooSoon() {
+      return resource.data.lastMessage.senderId != request.auth.uid
+        || request.time > resource.data.lastMessageAt + duration.value(500, 'ms');
+    }
+
+    function markingRead() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
+        && request.resource.data.readAt[request.auth.uid] == request.time;
+    }
+
     // spotIds is optional (legacy docs) but, when present, must be a list of <= 3.
     function validSpotIds() {
       return !('spotIds' in request.resource.data)

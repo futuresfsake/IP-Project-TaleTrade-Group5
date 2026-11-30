@@ -8,6 +8,8 @@ const { getFirestore } = require('firebase-admin/firestore');
 
 const createFirestoreStore = (db = getFirestore()) => {
   const listings = db.collection('listings');
+  const chats = db.collection('Chats');
+  const pushTokens = uid => db.collection('Users').doc(uid).collection('fcmTokens');
   const withId = d => ({ id: d.id, ...d.data() });
 
   return {
@@ -112,6 +114,41 @@ const createFirestoreStore = (db = getFirestore()) => {
 
     async updateListing(id, patch) {
       await listings.doc(id).update(patch);
+    },
+
+    async getChatMessage(chatId, messageId) {
+      const snap = await chats.doc(chatId).collection('Messages').doc(messageId).get();
+      if (!snap.exists) return null;
+      const d = snap.data();
+      return { senderId: d.senderId, text: d.text, sentAt: d.sentAt ? d.sentAt.toMillis() : 0 };
+    },
+
+    /** True for the first caller only, so one message is never notified twice. */
+    async claimNotification(chatId, messageId, at) {
+      try {
+        await chats.doc(chatId).collection('notified').doc(messageId).create({ at });
+        return true;
+      } catch (error) {
+        if (error.code === 6) return false; // ALREADY_EXISTS
+        throw error;
+      }
+    },
+
+    async listPushTokens(uid) {
+      const snap = await pushTokens(uid).get();
+      return snap.docs.map(d => d.id);
+    },
+
+    async deletePushTokens(uid, tokens) {
+      await Promise.all(tokens.map(token => pushTokens(uid).doc(token).delete()));
+    },
+
+    /** Removes the user's conversations, including their messages. */
+    async deleteChatsOfUser(uid) {
+      const snap = await chats.where('participants', 'array-contains', uid).get();
+      for (const chat of snap.docs) {
+        await db.recursiveDelete(chat.ref);
+      }
     },
 
     async deleteListings(ids) {
