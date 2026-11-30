@@ -1,7 +1,6 @@
 # TaleTrade test cases
 
-Manual tests for every screen, flow and type of user, written for branch
-`fix/messaging-review-follow-ups` (PR #28).
+Manual tests for every screen, flow and type of user, for the code on branch `test`.
 
 Expected results come from reading the code. **No case in this file has been run yet.** Case numbers
 replace the older `TC-xx` list, which is still in the Git history.
@@ -46,7 +45,7 @@ You need Node 22.11 or newer, and two Android phones (or one phone and one emula
 1. Get the code and packages:
    ```powershell
    git fetch
-   git checkout fix/messaging-review-follow-ups
+   git checkout test
    git pull
    npm install --legacy-peer-deps
    cd server; npm install; cd ..
@@ -60,7 +59,7 @@ You need Node 22.11 or newer, and two Android phones (or one phone and one emula
    On a real phone use `http://localhost:3000` instead.
 3. Put `google-services.json` in `android/app/`.
 4. Ask the team before publishing rules, because it affects everyone using the project. Then open
-   the Firebase console → Firestore Database → Rules, paste `firestore.rules` from this branch and
+   the Firebase console → Firestore Database → Rules, paste `firestore.rules` from `test` and
    press **Publish**.
 5. Create `server/.env` (git-ignored):
    ```
@@ -1135,7 +1134,7 @@ Open `http://localhost:3000/admin` on the computer running the API. SAFE-04 and 
 - [ ] Pass  - [ ] Fail — Notes:
 
 ### ADM-14 Sign-in limit
-**Who:** visitor (run last: it locks sign-in for 15 minutes)
+**Who:** visitor (run after every other case in this section: it locks sign-in for 15 minutes)
 1. Enter a wrong password up to 11 times.
 
 **Expected:** By the 11th attempt (sooner if you signed in during the last 15 minutes) it says "Too many requests. Try again shortly."
@@ -1156,6 +1155,121 @@ Open `http://localhost:3000/admin` on the computer running the API. SAFE-04 and 
 1. Users → **Inactive**.
 
 **Expected:** Only accounts unused for 180 days or more. If none exist, the list is empty; hiding their listings is covered by automated tests.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### ADM-17 Activity log
+**Who:** admin (after ADM-05, ADM-07, ADM-08, ADM-10 and SUS-06; come back if not done yet)
+1. Open **Activity**.
+2. Find one entry for each action you took: opened a conversation, dismissed, reopened, marked actioned, removed a listing, suspended and restored.
+3. For each, compare **When**, **Action**, **Admin**, **About** and **Reason** with what you did.
+4. Click a name under **About**, then go back.
+
+**Expected:** Newest entries are first. Admin shows the sign-in email and Reason shows your note. "Opened a reported conversation" names both readers and shows "—" as the reason. Names open the user page.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### ADM-18 Suspending from a report is logged twice
+**Who:** admin, with an open report about a test account
+1. Open the report and click **Suspend and close** with a reason.
+2. Open **Activity**.
+3. Restore the account from **Users**.
+
+**Expected:** Both "Suspended an account" and "Closed a report: action taken" appear with your reason.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### ADM-19 Listings page
+**Who:** owner A, then admin
+1. A prepares one Available post with a note, one Reserved and one hidden.
+2. Admin opens **Listings**.
+3. Compare the number in the heading with the rows, and check **Book**, **Owner**, **Status**, **Note** and **Updated**.
+4. Click an owner name, then go back.
+
+**Expected:** All posts are listed, hidden ones included, with title, author, owner, status, note ("—" if empty) and date. The owner name opens the user page.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### ADM-20 Cancel removing a listing
+**Who:** admin
+1. On **Listings**, click **Remove** on a test post.
+2. Read the pop-up and click **Cancel**.
+3. Click **Remove** again, leave the reason empty and click **Remove listing**.
+4. Click **Cancel**, then **Refresh**.
+
+**Expected:** The pop-up names the book and says it stays in the owner’s library. Nothing is removed without a reason or after cancelling, and Activity has no new entry.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### ADM-21 Inactive owner note
+**Who:** admin (skip if no test account has been unused for 180 days)
+1. Open **Listings** and find a post by an inactive account.
+2. As reader B, refresh the Feed.
+
+**Expected:** The row says "Hidden: owner inactive" and B does not see the post. If skipped, write "no inactive account".
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### ADM-22 Suspend and restore from Blocks
+**Who:** admin (a test account must be blocked: do SAFE-01 or SAFE-05)
+1. Open **Blocks**. Under **Most blocked**, check **Blocked by** and **Reports** for the test account.
+2. Click **Suspend account**, then **Cancel**.
+3. Click it again, enter a reason and confirm.
+4. Click **Restore account** on the same row, enter a reason and confirm.
+5. Open **Activity**.
+
+**Expected:** Cancel changes nothing. The account shows as suspended and the button changes to Restore account, then back. Both actions are logged.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### ADM-23 Suspend from a report profile card
+**Who:** admin, with an open report about a test account
+1. Open the report. On the **Reported user** card click **Suspend account** and enter a reason.
+2. Check the report status and the buttons at the top.
+3. Click **Restore account** on the same card.
+
+**Expected:** The account is suspended but the report stays **Open**, and "Suspend and close" is hidden while suspended. Restoring brings the button back.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### ADM-24 Suspend and restore the reporter
+**Who:** admin, with a report filed by a test account
+1. Open the report. On the **Reporter** card click **Suspend account** with a reason.
+2. Click **Restore account** with a reason.
+
+**Expected:** Only the reporter changes; the reported user does not.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### ADM-25 Remove a listing from a report
+**Who:** admin, with a report about a test account that has a post
+1. Open the report and scroll to **Their listings**.
+2. Click **Remove**, then **Cancel**.
+3. Click **Remove**, enter a reason and confirm.
+4. As reader B, refresh the Feed.
+
+**Expected:** The post leaves the list and the Feed, the report stays as it was, and the book stays in the owner’s library.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### ADM-26 Remove a listing from a user page
+**Who:** admin
+1. **Users** → a test account with a post → **Listings**.
+2. Click **Remove**, enter a reason and confirm.
+3. Check **Admin actions** on the same page.
+
+**Expected:** The post is gone from the page and the Feed, and "Removed a listing" appears with your reason.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### ADM-27 Moving around the dashboard
+**Who:** admin
+1. Click each menu item: Overview, Reports, Users, Listings, Blocks, Activity.
+2. Open a report, click **← All reports**; open a user, click **← All users**.
+3. Use the browser’s back and forward buttons.
+4. Stop the API, click **Refresh**, then start it again, click **Refresh** and sign in.
+
+**Expected:** The current page is highlighted and links and browser buttons work. With the API off, "Could not load this page" shows. After restarting you are asked to sign in again.
 
 - [ ] Pass  - [ ] Fail — Notes:
 
