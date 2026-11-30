@@ -16,6 +16,7 @@ import MapScreen from './src/screens/map/MapScreen';
 import CreateListingScreen from './src/screens/feed/CreateListingScreen';
 import { DialogHost } from './src/component/ui/AppDialog';
 import ChooseSpotsScreen from './src/screens/feed/ChooseSpotsScreen';
+import SuggestSpotScreen from './src/screens/SuggestSpotScreen';
 import ChatScreen from './src/screens/chat/ChatScreen';
 import NotificationHost from './src/component/chat/NotificationHost';
 import { finishPendingUnregister } from './src/services/notificationService';
@@ -115,6 +116,13 @@ const App = () => {
                   name="CreateListing"
                   component={CreateListingScreen}
                   key="create-listing-screen"
+                />
+
+                {/* Opened from Settings > Meetup preferences */}
+                <RootStack.Screen
+                  name="SuggestSpot"
+                  component={SuggestSpotScreen}
+                  key="suggest-spot-screen"
                 />
 
                 <RootStack.Screen

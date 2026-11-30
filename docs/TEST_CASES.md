@@ -32,6 +32,7 @@ replace the older `TC-xx` list, which is still in the Git history.
 | [15. Connection problems](#15-connection-problems) | NET | Reader | One phone |
 | [16. Access control](#16-access-control) | SEC | Visitor, outsider | Computer |
 | [17. Server deployment](#17-server-deployment) | DEP | Developer | DCISM access |
+| [18. Meetup spot suggestions](#18-meetup-spot-suggestions) | SPOT | Reader, admin | Phone and browser, real API |
 
 ## Setup
 
@@ -1524,11 +1525,197 @@ Only the person deploying runs these. See `server/DEPLOY.md`.
 
 ---
 
+## 18. Meetup spot suggestions
+
+Needs the real API with the suggestion feature and the dashboard signed in. Approved test spots are visible to
+everyone and the dashboard cannot remove them: afterwards delete them in the Firebase console (`meetupSpots`)
+and remove them from test accounts’ meetup preferences.
+
+### SPOT-01 Open the suggestion screen
+**Who:** reader A
+1. Profile tab → settings icon → **Meetup preferences**.
+2. Tap **Suggest a place**.
+3. Press back.
+
+**Expected:** "Suggest a place" shows a map preview, "About the place" fields and "Your suggestions" ("Nothing suggested yet." the first time). Back returns to Settings.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-02 Use the full-screen map
+**Who:** reader A
+1. Tap **Open map and drop a pin**.
+2. Drag the map and pinch to zoom.
+3. Check **Use this place** before tapping the map.
+4. Tap the map, then tap **Use this place**.
+5. Tap **Move the pin**, then press the phone’s back button.
+
+**Expected:** The map opens full screen and moves and zooms smoothly. Grey dots mark existing spots. The button works only after a pin is placed. Back closes the map and keeps the form.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-03 Name and city follow the pin
+**Who:** reader A (API running)
+1. Drop a pin on a named building and return to the form.
+2. Move the pin to a named place in another city, for example from Cebu City to Mandaue.
+3. Move it to a spot with no label, such as open water.
+
+**Expected:** Name and city fill in, then change to match each new pin. Where nothing is known, the old values clear and are not left behind.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-04 Typed values are kept
+**Who:** reader A
+1. Drop a pin, then type your own name and city.
+2. Move the pin somewhere else.
+3. Clear both boxes and move the pin again.
+
+**Expected:** Your typed name and city stay when the pin moves. Cleared boxes fill automatically again.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-05 Required fields
+**Who:** reader A
+1. On an empty form tap **Send for review**.
+2. Drop a pin, clear the name, and send.
+3. Enter a 2-letter name and send.
+4. Enter a valid name without choosing a type, and send.
+5. Choose a type, clear the city, and send.
+
+**Expected:** In order: "Tap the map to mark where the place is.", then "Enter the name of the place (at least 3 characters)." twice, "Choose what kind of place it is.", "Enter the city." Nothing is sent.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-06 Text limits
+**Who:** reader A
+1. Type past 60 characters in Name and City, 120 in Address, 80 in Opening hours and 280 in the reason.
+
+**Expected:** Each box stops at its limit.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-07 Send a suggestion
+**Who:** reader A
+1. Drop a pin on a test place, complete the name, type and city, and add an address, hours and reason.
+2. Tap **Send for review**, then close the pop-up.
+3. Reopen Settings → Meetup preferences.
+
+**Expected:** "Suggestion sent". The form clears and the place appears under "Your suggestions" as "Waiting for review". It is not yet in the list of meetup spots.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-08 Duplicates
+**Who:** reader A
+1. Send the same name and city as SPOT-07 again.
+2. Send the name and city of an existing meetup spot, in capital letters.
+
+**Expected:** "Could not send": "You already suggested that place.", then "That place is already a meetup spot."
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-09 Limit of five waiting
+**Who:** reader A
+1. Send new suggestions until five are waiting.
+2. Send a sixth.
+
+**Expected:** The sixth is refused: "You have 5 suggestions waiting for review. Try again later." Another reader can still send one.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-10 Leave with an unsent suggestion
+**Who:** reader A
+1. Drop a pin or type a name, then press back.
+2. Tap **Keep editing**.
+3. Press back and tap **Discard**.
+4. Open the screen and press back without changing anything.
+
+**Expected:** "Discard this suggestion?" appears. Keep editing stays; Discard leaves. An untouched form closes without asking.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-11 API off
+**Who:** reader A
+1. Stop the API and open **Suggest a place**.
+2. Fill in the form and send.
+3. Start the API and tap **Try again** under "Your suggestions".
+
+**Expected:** "Couldn’t load your suggestions." and "Could not send". The form keeps what you typed, and the list loads after the API returns.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-12 Review queue
+**Who:** admin (after SPOT-07)
+1. Check **Spot suggestions to review** on Overview and click it.
+2. Use the pending, approved, declined and all filters.
+3. Click **Review** on SPOT-07’s suggestion.
+4. Click **Check the location on OpenStreetMap**.
+
+**Expected:** The count matches the pending list. The review shows the sender, reason, details, spots within 200 m (or "None. This does not look like a duplicate.") and a map link at the right place.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-13 Nearby spot warning
+**Who:** reader B, then admin
+1. B suggests a differently named place right beside an existing spot.
+2. Admin opens its review.
+
+**Expected:** The existing spot is listed under "Spots within 200 m" with its distance.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-14 Approve with corrections
+**Who:** admin
+1. On SPOT-07’s review, correct the name and add a safety note.
+2. Click **Approve** and confirm with an empty reason, then enter one and click **Approve spot**.
+3. Check the approved and pending filters and **Activity**.
+
+**Expected:** A reason is required. The suggestion becomes approved with no buttons left, and Activity shows "Approved a meetup spot". The new spot does not list itself as a nearby duplicate.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-15 Approved spot reaches readers
+**Who:** reader A and reader B (after SPOT-14)
+1. A reopens **Suggest a place**.
+2. Both open Settings → Meetup preferences, choose the new spot and save.
+3. Open the map, and after a minute open the spot chooser in the listing form.
+
+**Expected:** A sees "Approved" with the admin’s reason. The corrected name appears in Settings, on the map with its safety note, and in the spot chooser.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-16 Decline
+**Who:** admin, then the sender
+1. Open another pending suggestion, click **Decline**, then **Cancel**.
+2. Decline it with a reason.
+3. The sender reopens **Suggest a place**.
+
+**Expected:** Cancel changes nothing. The sender sees "Not approved" with the reason, no spot is added, and Activity shows "Declined a meetup spot".
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-17 Invalid corrections
+**Who:** admin
+1. On a pending suggestion clear the latitude, then try to approve with a reason.
+2. Restore it, clear the city and try again.
+
+**Expected:** An error explains the problem. The suggestion stays pending and no spot is added.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
+### SPOT-18 Deleted account
+**Who:** reader D, then admin
+1. D sends two suggestions; the admin approves one.
+2. D logs out and in, then deletes the account.
+3. Admin refreshes Suggestions and checks the meetup spots.
+
+**Expected:** D’s suggestions are gone from the dashboard. The approved spot remains.
+
+- [ ] Pass  - [ ] Fail — Notes:
+
 ## Automated tests
 
 Run `npm test` from the repository root. They cover server rules that are hard to test by hand:
 notification limits and blocked readers, the recent sign-in rule for deleting chats, kept reported
-chats, admin actions, inactive accounts, listing validation and rate limits. They do not tap through
+chats, admin actions, inactive accounts, listing validation, spot suggestions, pin autofill and rate limits. They do not tap through
 the app or test the Firestore rules.
 
 ## Known limits (do not report as new bugs)
@@ -1541,6 +1728,7 @@ the app or test the Firestore rules.
 - Reported chats are kept after account deletion.
 - Suspended and inactive readers can still appear in book owner lists.
 - All admins share one login.
+- The dashboard cannot edit or remove an approved spot, and readers are not notified of a decision.
 
 ## Reporting a problem
 

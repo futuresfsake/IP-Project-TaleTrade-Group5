@@ -220,6 +220,46 @@ const createFirestoreStore = (db = getFirestore()) => {
       return snap.docs.map(withId);
     },
 
+    // ---- Suggested meetup places
+    async createSuggestion(suggestion) {
+      return (await db.collection('SpotSuggestions').add(suggestion)).id;
+    },
+
+    async getSuggestion(id) {
+      const snap = await db.collection('SpotSuggestions').doc(id).get();
+      return snap.exists ? withId(snap) : null;
+    },
+
+    async listSuggestions() {
+      const snap = await db.collection('SpotSuggestions').get();
+      return snap.docs.map(withId);
+    },
+
+    async listSuggestionsByUser(uid) {
+      const snap = await db.collection('SpotSuggestions').where('userId', '==', uid).get();
+      return snap.docs.map(withId);
+    },
+
+    async updateSuggestion(id, patch) {
+      await db.collection('SpotSuggestions').doc(id).update(patch);
+    },
+
+    async deleteSuggestionsByUser(uid) {
+      const snap = await db.collection('SpotSuggestions').where('userId', '==', uid).get();
+      await Promise.all(snap.docs.map(d => d.ref.delete()));
+    },
+
+    /** False when a spot with this id already exists. */
+    async createSpot(id, data) {
+      try {
+        await db.collection('meetupSpots').doc(id).create(data);
+        return true;
+      } catch (error) {
+        if (error.code === 6) return false; // ALREADY_EXISTS
+        throw error;
+      }
+    },
+
     async deleteListings(ids) {
       // A Firestore batch takes at most 500 writes.
       for (let i = 0; i < ids.length; i += 400) {

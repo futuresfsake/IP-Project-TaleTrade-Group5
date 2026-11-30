@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-30 — Suggested meetup spots
+
+- Settings → Meetup preferences → **Suggest a place**: pin it on the map, add details and follow its status.
+- Admin dashboard **Suggestions** page: check nearby spots, correct details, approve or decline with a reason.
+- Needs the updated API; no Firestore rules change.
+
 ## 2026-11-30 — Messaging fixes
 
 - No push notification is sent between readers when either has blocked the other.

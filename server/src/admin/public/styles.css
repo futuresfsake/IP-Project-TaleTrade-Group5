@@ -43,10 +43,10 @@ button:disabled { opacity: 0.5; cursor: default; }
 input, textarea, select { font: inherit; width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; color: var(--ink); background: #fff; }
 label { display: grid; gap: 4px; font-weight: 600; margin-bottom: 12px; }
 .badge { display: inline-block; padding: 1px 9px; border-radius: 10px; background: var(--chip); font-size: 12px; font-weight: 700; white-space: nowrap; }
-.badge.open, .badge.reserved { background: #fcf1d6; color: #7a5200; }
+.badge.pending, .badge.open, .badge.reserved { background: #fcf1d6; color: #7a5200; }
 .badge.inactive { background: #ecebf2; color: var(--muted); }
 .badge.actioned, .badge.suspended { background: #ffe8e8; color: var(--danger); }
-.badge.available, .badge.active { background: #e4f4e6; color: #256828; }
+.badge.approved, .badge.available, .badge.active { background: #e4f4e6; color: #256828; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 12px; }
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
