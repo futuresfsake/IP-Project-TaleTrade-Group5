@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Release preparation
+
+- New app, round, themed and notification icons from the TaleTrade whale tail; cream start screen.
+- Release signing from `android/keystore.properties`; release builds require an `https://` API address.
+- Removed profile data from device logs, unused files and unused packages; `npm install` no longer needs `--legacy-peer-deps`.
+- README rewritten with set-up and deployment steps; reference moved to `docs/APP_REFERENCE.md`.
+
 ## 2026-11-30 — Admin dashboard
 
 - Web dashboard at `/admin`: report review with the conversation, account suspension, listing removal, block overview and an activity log.

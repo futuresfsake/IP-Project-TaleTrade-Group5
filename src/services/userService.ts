@@ -4,9 +4,7 @@ export const getUserProfile = async (uid: string) => {
   try {
     const snapshot = await getDoc(doc(getFirestore(), 'Users', uid));
     if (snapshot.exists()) {
-      const data = snapshot.data();
-      console.log("Fetched User Data for:", uid, data);
-      return data;
+      return snapshot.data();
     }
     return null;
   } catch (error) {

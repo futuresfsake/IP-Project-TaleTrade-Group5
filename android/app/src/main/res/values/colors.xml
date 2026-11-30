@@ -1,0 +1,6 @@
+<resources>
+    <!-- Brand cream and purple, as in src/theme/colors.ts. -->
+    <color name="ic_launcher_background">#F5E9CF</color>
+    <color name="window_background">#F5E9CF</color>
+    <color name="notification_accent">#6C63A8</color>
+</resources>

@@ -63,6 +63,9 @@ Run these on the server:
 
 ## The phone app
 
+Add `GOOGLE_BOOKS_API_KEY` and `MAPTILER_API_KEY` to the server's `.env` if the phone app will use this
+server, then restart it. Release builds are covered in the [root README](../README.md#2-android-release-apk).
+
 Set `TALETRADE_API_URL=https://taletradeadmin.dcism.org` in the root `.env`, then restart Metro with
 `--reset-cache`. Release builds need to be rebuilt.
 
