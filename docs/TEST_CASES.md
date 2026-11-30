@@ -140,6 +140,18 @@ real account, and clean up afterwards. Meetup spots must already exist in Firest
 | TC-33 | Other screens without API | Open Library and a book | Both still open | Not run |
 | TC-34 | Recovery | Start the API and tap "Try again" | The Feed loads | Not run |
 
+### Admin dashboard (browser; needs the real API, published rules and `server/.env`)
+
+| ID | Test case | Steps | Expected result | Result |
+|---|---|---|---|---|
+| TC-49 | Admin sign-in | Sign in at `/admin` with a wrong password, then the right one | Refused, then the Overview opens | Not run |
+| TC-50 | Review a report | Open Reports → Review | Both profiles, history and the conversation show | Not run |
+| TC-51 | Dismiss | Dismiss with a reason | It moves to Dismissed and appears in Activity | Not run |
+| TC-52 | Suspend | "Suspend and close" a report about a test account | That account cannot log in or send; its listings are hidden | Not run |
+| TC-53 | Restore | Users → the account → Restore | It can log in and send again | Not run |
+| TC-54 | Remove listing | Listings → Remove | The post leaves the Feed | Not run |
+| TC-55 | Inactive filter | Users → Inactive | Only accounts unused for 180 days show, with "Last active" dates | Not run |
+
 ## Automated cases
 
 `npm test` covers the server rules behind TC-01 to TC-06, including hidden listings, spot and book

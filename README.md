@@ -189,6 +189,10 @@ The chat's ⋮ menu offers **Block** (stops messages both ways) and **Report**. 
 
 3. **Rebuild the app** (`npx react-native run-android`); `@react-native-firebase/messaging` is a native module. Push needs an emulator image with Google Play services, or a physical phone, and the notification permission on Android 13+. Push is set up for Android only.
 
+## Admin Dashboard
+
+Reports, suspensions, listings and blocks are managed in a web dashboard served by the API at `/admin`. Setup: [`server/README.md`](server/README.md#admin-dashboard).
+
 ## API Reference
 
 ### External API — Google Books

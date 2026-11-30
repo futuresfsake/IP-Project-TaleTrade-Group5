@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-30 — Admin dashboard
+
+- Web dashboard at `/admin`: report review with the conversation, account suspension, listing removal, block overview and an activity log.
+- Accounts unused for 180 days show as Inactive, and their listings are hidden until they return. No account is deleted.
+- Sign-in uses `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `server/.env`.
+- Suspended accounts cannot sign in, send messages or file reports. Publish the updated `firestore.rules`.
+
 ## 2026-11-30 — Messaging
 
 - The Messages tab lists conversations with previews and unread markers; the tab shows an unread count.

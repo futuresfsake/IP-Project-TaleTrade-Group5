@@ -11,6 +11,9 @@ const createFirestoreStore = (db = getFirestore()) => {
   const chats = db.collection('Chats');
   const pushTokens = uid => db.collection('Users').doc(uid).collection('fcmTokens');
   const withId = d => ({ id: d.id, ...d.data() });
+  const millis = value => (value && value.toMillis ? value.toMillis() : value || null);
+  // The app writes createdAt as a Firestore timestamp; the API speaks epoch milliseconds.
+  const toReport = d => ({ ...withId(d), createdAt: millis(d.data().createdAt) });
 
   return {
     async getSpots() {
@@ -149,6 +152,62 @@ const createFirestoreStore = (db = getFirestore()) => {
       for (const chat of snap.docs) {
         await db.recursiveDelete(chat.ref);
       }
+    },
+
+    // ---- Moderation (admin dashboard)
+    async listReports() {
+      const snap = await db.collection('Reports').get();
+      return snap.docs.map(toReport);
+    },
+
+    async getReport(id) {
+      const snap = await db.collection('Reports').doc(id).get();
+      return snap.exists ? toReport(snap) : null;
+    },
+
+    async updateReport(id, patch) {
+      await db.collection('Reports').doc(id).update(patch);
+    },
+
+    /** Every block, from an unfiltered collection-group read (needs no index). */
+    async listBlocks() {
+      const snap = await db.collectionGroup('blocked').get();
+      return snap.docs.map(d => ({ blockerId: d.ref.parent.parent.id, blockedId: d.id, at: millis(d.data().at) }));
+    },
+
+    /** The latest messages of a conversation, oldest first. */
+    async getChatMessages(chatId, limit) {
+      const snap = await chats.doc(chatId).collection('Messages').orderBy('sentAt', 'desc').limit(limit).get();
+      return snap.docs
+        .map(d => ({ id: d.id, senderId: d.data().senderId, text: d.data().text, sentAt: millis(d.data().sentAt) }))
+        .reverse();
+    },
+
+    async countChats() {
+      const snap = await chats.count().get();
+      return snap.data().count;
+    },
+
+    /** { uid: { reason, by, at } } */
+    async listSuspended() {
+      const snap = await db.collection('Suspended').get();
+      return Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
+    },
+
+    async setSuspended(uid, record) {
+      const ref = db.collection('Suspended').doc(uid);
+      if (record) await ref.set(record);
+      else await ref.delete();
+    },
+
+    async addAdminAction(action) {
+      await db.collection('AdminActions').add(action);
+    },
+
+    /** Newest first. */
+    async listAdminActions(limit) {
+      const snap = await db.collection('AdminActions').orderBy('createdAt', 'desc').limit(limit).get();
+      return snap.docs.map(withId);
     },
 
     async deleteListings(ids) {

@@ -32,9 +32,13 @@ const LoginScreen = ({ navigation }: any) => {
       // DELETED: navigation.replace('Home'); 
       // Keeping this line is what causes the "Not handled by navigator" error.
       
-    } catch {
-      let errorMessage = 'Invalid email or password.';
-      dialog.alert('Login Failed', errorMessage);
+    } catch (error: any) {
+      dialog.alert(
+        'Login Failed',
+        error?.code === 'auth/user-disabled'
+          ? 'This account has been suspended.'
+          : 'Invalid email or password.',
+      );
     }
   };
 

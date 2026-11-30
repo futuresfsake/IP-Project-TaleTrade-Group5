@@ -3,10 +3,13 @@
  * In-memory implementation of the store interface. Used by the test-suite and handy for
  * local experiments; the production implementation is firestoreStore.js.
  */
-const createMemoryStore = ({ spots = [], users = {}, myBooks = {}, wishlists = {}, owners = {}, listings = [], chats = {}, pushTokens = {} } = {}) => {
+const createMemoryStore = ({ spots = [], users = {}, myBooks = {}, wishlists = {}, owners = {}, listings = [], chats = {}, pushTokens = {}, reports = [], blocks = [] } = {}) => {
   const listingMap = new Map(listings.map(l => [l.id, { ...l }]));
   const ownerCounts = { ...owners };
   const notified = new Set();
+  const reportMap = new Map(reports.map(r => [r.id, { ...r }]));
+  const suspended = {};
+  const adminActions = [];
 
   return {
     async getSpots() {
@@ -101,6 +104,42 @@ const createMemoryStore = ({ spots = [], users = {}, myBooks = {}, wishlists = {
       Object.keys(chats)
         .filter(id => id.split('_').includes(uid))
         .forEach(id => delete chats[id]);
+    },
+    async listReports() {
+      return [...reportMap.values()].map(r => ({ ...r }));
+    },
+    async getReport(id) {
+      const r = reportMap.get(id);
+      return r ? { ...r } : null;
+    },
+    async updateReport(id, patch) {
+      const current = reportMap.get(id);
+      if (current) reportMap.set(id, { ...current, ...patch });
+    },
+    async listBlocks() {
+      return blocks.map(b => ({ ...b }));
+    },
+    async getChatMessages(chatId, limit) {
+      return Object.entries(chats[chatId]?.messages || {})
+        .map(([id, m]) => ({ id, ...m }))
+        .sort((a, b) => a.sentAt - b.sentAt)
+        .slice(-limit);
+    },
+    async countChats() {
+      return Object.keys(chats).length;
+    },
+    async listSuspended() {
+      return { ...suspended };
+    },
+    async setSuspended(uid, record) {
+      if (record) suspended[uid] = { ...record };
+      else delete suspended[uid];
+    },
+    async addAdminAction(action) {
+      adminActions.push({ id: `action${adminActions.length + 1}`, ...action });
+    },
+    async listAdminActions(limit) {
+      return [...adminActions].reverse().slice(0, limit);
     },
     // Test helpers.
     _chatIds: () => Object.keys(chats),

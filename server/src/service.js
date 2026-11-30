@@ -57,7 +57,8 @@ const workKey = (title, author) => {
   return name ? `${name}|${clean(String(author || '').split(',')[0])}` : null;
 };
 
-const createService = ({ store, bookProvider, now = Date.now }) => {
+/** findInactive(uids) resolves to the owners whose listings readers should not see. */
+const createService = ({ store, bookProvider, now = Date.now, findInactive = async () => new Set() }) => {
   let spotCache = { at: 0, data: null };
 
   /** Active meetup spots, cached briefly because they change rarely (curated, seeded). */
@@ -85,6 +86,12 @@ const createService = ({ store, bookProvider, now = Date.now }) => {
     });
     if (orphanIds.length > 0) store.deleteListings(orphanIds).catch(() => {});
     return alive;
+  };
+
+  /** Drops listings of inactive owners from what other readers see; the caller's own always stay. */
+  const fromActiveOwners = async (listings, viewerUid) => {
+    const inactive = await findInactive(listings.map(l => l.ownerId).filter(id => id !== viewerUid));
+    return listings.filter(l => !inactive.has(l.ownerId));
   };
 
   const toFeedItems = async (listings, { uid, coords, wishlist = new Set() }) => {
@@ -134,11 +141,12 @@ const createService = ({ store, bookProvider, now = Date.now }) => {
      * spots and pins of their visible listings. Editions of one book are grouped together.
      */
     async availability() {
-      const [rows, listings, spots] = await Promise.all([
+      const [rows, allListings, spots] = await Promise.all([
         store.listOwnedBooks(),
         store.listAllListings(),
         getSpots(),
       ]);
+      const listings = await fromActiveOwners(allListings);
       const owners = await store.getUsers(rows.map(r => r.ownerId));
       const spotsById = new Map(spots.map(s => [s.id, s]));
 
@@ -209,7 +217,8 @@ const createService = ({ store, bookProvider, now = Date.now }) => {
       const perSpot = await Promise.all(spots.map(s => store.listListingsBySpot(s.id)));
       // A listing can name several spots: check each one once for a book that left its owner's library.
       const available = new Map(perSpot.flat().filter(l => l.status === 'available').map(l => [l.id, l]));
-      const alive = new Set((await withoutOrphans(Array.from(available.values()))).map(l => l.id));
+      const shown = await fromActiveOwners(await withoutOrphans(Array.from(available.values())));
+      const alive = new Set(shown.map(l => l.id));
       const counts = perSpot.map(rows => rows.filter(l => alive.has(l.id)).length);
       const dtos = spots.map((s, i) => ({ ...toSpotDto(s, coords), listingCount: counts[i] }));
       return dtos.sort((a, b) =>
@@ -225,7 +234,7 @@ const createService = ({ store, bookProvider, now = Date.now }) => {
         .filter(l => VISIBLE_STATUSES.includes(l.status))
         .sort((a, b) => b.updatedAt - a.updatedAt)
         .slice(0, 50);
-      const alive = await withoutOrphans(rows);
+      const alive = await fromActiveOwners(await withoutOrphans(rows), uid);
       const wishlist = new Set(await store.getWishlistBookIds(uid));
       return {
         spot: toSpotDto(spot, coords),
@@ -278,7 +287,7 @@ const createService = ({ store, bookProvider, now = Date.now }) => {
         getSpots(),
       ]);
       const listings = await withoutOrphans(rows);
-      const visible = listings.filter(l => VISIBLE_STATUSES.includes(l.status));
+      const visible = await fromActiveOwners(listings.filter(l => VISIBLE_STATUSES.includes(l.status)), uid);
       const perSpot = new Map();
       visible.forEach(l => l.spotIds.forEach(spotId => perSpot.set(spotId, (perSpot.get(spotId) || 0) + 1)));
       const availableAt = spots
@@ -331,7 +340,7 @@ const createService = ({ store, bookProvider, now = Date.now }) => {
           nextCursor = null;
           break;
         }
-        const candidates = batch.filter(isMatch);
+        const candidates = await fromActiveOwners(batch.filter(isMatch), uid);
         const existing = await store.filterExistingMyBooks(candidates.map(l => [l.ownerId, l.bookId]));
         let full = false;
 
@@ -364,7 +373,7 @@ const createService = ({ store, bookProvider, now = Date.now }) => {
     /** Another reader's visible listings (their profile page), newest first. */
     async userListings(uid, ownerId, { coords } = {}) {
       const rows = (await store.listListingsByOwner(ownerId)).filter(l => VISIBLE_STATUSES.includes(l.status));
-      const alive = await withoutOrphans(rows);
+      const alive = await fromActiveOwners(await withoutOrphans(rows), uid);
       alive.sort((a, b) => b.updatedAt - a.updatedAt);
       const wishlist = new Set(await store.getWishlistBookIds(uid));
       return toFeedItems(alive, { uid, coords, wishlist });

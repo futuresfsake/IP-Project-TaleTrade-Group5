@@ -24,6 +24,7 @@ service cloud.firestore {
     match /bookOwners/{bookId}/owners/{ownerId} {
       allow read: if isSignedIn();
       allow create: if isUser(ownerId)
+        && notSuspended()
         && request.resource.data.userId == request.auth.uid
         && validSpotIds();
       allow delete: if isUser(ownerId);
@@ -78,7 +79,7 @@ service cloud.firestore {
 
       match /typing/{userId} {
         allow read: if isMember(chatId);
-        allow create, update: if isMember(chatId) && isUser(userId) && notBlocked(chatId)
+        allow create, update: if isMember(chatId) && isUser(userId) && notSuspended() && notBlocked(chatId)
           && request.resource.data.keys().hasOnly(['at'])
           && request.resource.data.at == request.time;
         allow delete: if isMember(chatId) && isUser(userId);
@@ -88,6 +89,7 @@ service cloud.firestore {
     // Reports about readers: signed-in users file them; only the project team (console) reads them.
     match /Reports/{reportId} {
       allow create: if isSignedIn()
+        && notSuspended()
         && request.resource.data.keys().hasOnly(['reporterId', 'reportedId', 'chatId', 'reason', 'details', 'createdAt'])
         && request.resource.data.reporterId == request.auth.uid
         && request.resource.data.reportedId is string
@@ -112,7 +114,8 @@ service cloud.firestore {
     function validSend(chatId) {
       let data = request.resource.data;
       let message = /databases/$(database)/documents/Chats/$(chatId)/Messages/$(data.lastMessage.id);
-      return notBlocked(chatId)
+      return notSuspended()
+        && notBlocked(chatId)
         && data.keys().hasOnly(['participants', 'lastMessage', 'lastMessageAt', 'readAt'])
         && data.lastMessage.keys().hasOnly(['id', 'text', 'senderId'])
         && data.lastMessage.senderId == request.auth.uid
@@ -121,6 +124,11 @@ service cloud.firestore {
         && !exists(message)
         && getAfter(message).data.senderId == request.auth.uid
         && getAfter(message).data.text == data.lastMessage.text;
+    }
+
+    // Suspended/{uid} and AdminActions are written only by the TaleTrade API; no client access.
+    function notSuspended() {
+      return !exists(/databases/$(database)/documents/Suspended/$(request.auth.uid));
     }
 
     // Neither reader has blocked the other (Users/{uid}/blocked/{otherUid}).
