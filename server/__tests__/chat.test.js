@@ -17,9 +17,11 @@ const PATH = '/v1/chats/ana_ben/notify';
 const servers = [];
 afterEach(() => Promise.all(servers.splice(0).map(s => new Promise(resolve => s.close(resolve)))));
 
-const setup = async ({ push = true, invalidTokens = [], sentAt = NOW - 1000, text = 'Is Dune still free?' } = {}) => {
+const setup = async ({ push = true, invalidTokens = [], sentAt = NOW - 1000, text = 'Is Dune still free?', blocks, reports } = {}) => {
   const sent = [];
   const store = createMemoryStore({
+    blocks,
+    reports,
     users: { ana: { username: 'Ana' }, ben: { username: 'Ben' } },
     chats: {
       ana_ben: { messages: { m1: { senderId: 'ana', text, sentAt } } },
@@ -120,6 +122,12 @@ describe('message notifications', () => {
     expect(sent).toHaveLength(0);
   });
 
+  it.each([['ana', 'ben'], ['ben', 'ana']])('stays quiet when %s has blocked %s', async (blockerId, blockedId) => {
+    const { call, sent } = await setup({ blocks: [{ blockerId, blockedId }] });
+    expect((await notify(call)).json).toEqual({ delivered: 0 });
+    expect(sent).toHaveLength(0);
+  });
+
   it('reports when push is not configured', async () => {
     const { call } = await setup({ push: false });
     expect((await notify(call)).status).toBe(503);
@@ -133,6 +141,20 @@ describe('DELETE /v1/me/chats', () => {
     expect(store._chatIds()).toEqual(['ben_carl']);
     expect(await store.listPushTokens('ana')).toEqual([]);
     expect(await store.listPushTokens('ben')).toHaveLength(2);
+  });
+});
+
+describe('DELETE /v1/me/chats safeguards', () => {
+  it('needs a recent sign-in', async () => {
+    const { call, store } = await setup();
+    expect((await call('DELETE', '/v1/me/chats', { token: 'tok-stale' })).status).toBe(403);
+    expect(store._chatIds()).toEqual(['ana_ben', 'ben_carl']);
+  });
+
+  it('keeps reported conversations', async () => {
+    const { call, store } = await setup({ reports: [{ id: 'r1', chatId: 'ana_ben' }] });
+    expect((await call('DELETE', '/v1/me/chats')).status).toBe(204);
+    expect(store._chatIds()).toEqual(['ana_ben', 'ben_carl']);
   });
 });
 
