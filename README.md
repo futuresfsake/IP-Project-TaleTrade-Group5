@@ -13,6 +13,7 @@ dashboard.
 - **Library and wishlist**, with book search from Google Books
 - **Feed** of listings, with availability, meetup places and wishlist matches
 - **Map** of curated public meetup spots (users' locations are never stored or shown)
+- **Spot suggestions:** users propose new meetup places and an admin approves or declines them
 - **Messages:** one-to-one chat, ready-made questions, push notifications, block and report
 - **Admin dashboard** (web): reports, suspensions, inactive accounts, listings and an activity log
 

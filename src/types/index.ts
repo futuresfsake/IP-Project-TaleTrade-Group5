@@ -32,6 +32,25 @@ export interface SpotBook {
   ownerId: string;
 }
 
+/** A meetup place the user asked to have added; an admin approves or declines it. */
+export interface SpotSuggestionInput {
+  name: string;
+  type: MeetupSpotType;
+  lat: number;
+  lng: number;
+  city: string;
+  address: string;
+  openHours: string;
+  note: string;
+}
+
+export interface SpotSuggestion extends SpotSuggestionInput {
+  id: string;
+  status: 'pending' | 'approved' | 'declined';
+  createdAt: number;
+  reviewNote: string | null;
+}
+
 // ---------------------------------------------------------------------------
 // Messaging (Chats/{uidA_uidB})
 // ---------------------------------------------------------------------------

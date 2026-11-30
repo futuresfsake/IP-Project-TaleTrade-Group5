@@ -327,6 +327,26 @@ describe('place names', () => {
     expect(await far.reverse({ lat: 10.3, lng: 123.9 })).toMatchObject({ name: 'Osmena Blvd, Capitol' });
   });
 
+  it('takes the city from the municipality, for points of interest too', async () => {
+    const poi = reply([{ text: 'Corner Cafe', center: [123.9, 10.3] }]);
+    const areas = reply([{ text: 'Luz', place_type: ['place'] }, { text: 'Cebu City', place_type: ['municipality'] }]);
+    const provider = fetchImpl => createMapTilerProvider({ apiKey: 'k', fetchImpl });
+    const at = { lat: 10.3, lng: 123.9 };
+
+    const known = provider(async url => (String(url).includes('types=poi') ? poi : areas));
+    expect(await known.reverse(at)).toMatchObject({ name: 'Corner Cafe', city: 'Cebu City' });
+
+    const noCity = provider(async () => reply([{ text: 'Luz', place_type: ['place'] }]));
+    expect((await noCity.reverse(at)).city).toBeNull();
+
+    // The name survives when only the city lookup fails.
+    const flaky = provider(async url => {
+      if (String(url).includes('types=poi')) return poi;
+      throw new Error('down');
+    });
+    expect(await flaky.reverse(at)).toMatchObject({ name: 'Corner Cafe', city: null });
+  });
+
   it('serves names through the API and reports when they are unavailable', async () => {
     const placeProvider = { configured: true, reverse: async () => ({ name: 'Corner Cafe', address: null }) };
     const ok = await setup({ placeProvider });

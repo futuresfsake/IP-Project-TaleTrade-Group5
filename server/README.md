@@ -87,7 +87,7 @@ npm test   # from the repository root; the server suite lives in server/__tests_
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/v1/places/reverse?lat&lng` | `{ name, address }` for a pinned coordinate (MapTiler upstream, key server-side, cached). Needs `MAPTILER_API_KEY`; `503` if unset, `404` if nothing is there. |
+| `GET` | `/v1/places/reverse?lat&lng` | `{ name, address, city }` for a pinned coordinate (`city` may be `null`) (MapTiler upstream, key server-side, cached). Needs `MAPTILER_API_KEY`; `503` if unset, `404` if nothing is there. |
 | `GET` | `/v1/users/:id/listings` | A reader's visible listings, newest first. |
 
 ### Availability
@@ -130,8 +130,8 @@ The app writes messages straight to Firestore (see `firestore.rules`). The API h
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/v1/chats/:chatId/notify` | Body `{ messageId }`. Sends a push (sender's name, up to 120 characters of the stored text) to the other participant's devices. Sender only, messages under 5 minutes old, once per message. `200 { delivered }`; `403`, `404 message_not_found`, `503 push_unavailable` (demo mode). |
-| `DELETE` | `/v1/me/chats` | Deletes the caller's chats, for both participants, and their push tokens (used by Delete account). `204`. |
+| `POST` | `/v1/chats/:chatId/notify` | Body `{ messageId }`. Sends a push (sender's name, up to 120 characters of the stored text) to the other participant's devices. Sender only, messages under 5 minutes old, once per message; nothing is sent if either reader has blocked the other. `200 { delivered }`; `403`, `404 message_not_found`, `503 push_unavailable` (demo mode). |
+| `DELETE` | `/v1/me/chats` | Deletes the caller's chats, for both participants, and their push tokens (used by Delete account). Reported chats are kept for review. Needs a sign-in from the last 5 minutes. `204`; `403 recent_login_required`; `503 chats_unavailable` (demo mode). |
 
 Push uses Firebase Cloud Messaging through the same service account. Tokens are read from `Users/{uid}/fcmTokens`, and ones FCM reports as dead are removed. Sent notifications are recorded in `Chats/{chatId}/notified`, which only this API can access.
 
@@ -172,6 +172,20 @@ Endpoints are under `/v1/admin`. `POST /login` (`email`, `password`) returns a s
 |--------|------|
 | `GET` | `/me`, `/overview`, `/reports?status`, `/reports/:id`, `/users`, `/users/:id`, `/listings`, `/blocks`, `/activity` |
 | `POST` | `/reports/:id/resolve` (`outcome`: `actioned` or `dismissed`, optional `suspend`), `/reports/:id/reopen`, `/users/:id/suspend`, `/users/:id/unsuspend`, `/listings/:id/remove` |
+
+## Suggested meetup spots
+
+Readers suggest places from Settings in the app; an admin reviews them on the dashboard's **Suggestions** page, can correct the details, then approves or declines with a reason the reader sees. Approving adds an active `meetupSpots` document. The app lists it at once; this API's spot cache catches up within a minute.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/v1/spot-suggestions` | `name` (3–60), `type`, `lat`, `lng`, `city`, optional `address`, `openHours`, `note`. `201`; `409` `spot_exists`, `suggestion_exists`, or `too_many_suggestions` (5 pending). |
+| `GET` | `/v1/me/spot-suggestions` | The caller's suggestions with status and the review note. |
+| `GET` | `/v1/admin/suggestions?status`, `/v1/admin/suggestions/:id` | Review queue; one suggestion with existing spots within 200 m. |
+| `POST` | `/v1/admin/suggestions/:id/approve` | `note` and `place` (the corrected details, optional `safetyNote`). |
+| `POST` | `/v1/admin/suggestions/:id/decline` | `note`. |
+
+Suggestions are stored in `SpotSuggestions`, which only this API can access, so no rules change is needed. Deleting an account removes its suggestions; approved spots stay.
 
 ## Data
 

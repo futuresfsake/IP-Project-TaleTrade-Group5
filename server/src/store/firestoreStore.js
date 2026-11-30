@@ -137,6 +137,13 @@ const createFirestoreStore = (db = getFirestore()) => {
       }
     },
 
+    /** True when either reader has blocked the other. */
+    async isBlockedBetween(a, b) {
+      const blocked = (owner, other) => db.collection('Users').doc(owner).collection('blocked').doc(other);
+      const snaps = await db.getAll(blocked(a, b), blocked(b, a));
+      return snaps.some(s => s.exists);
+    },
+
     async listPushTokens(uid) {
       const snap = await pushTokens(uid).get();
       return snap.docs.map(d => d.id);
@@ -150,6 +157,9 @@ const createFirestoreStore = (db = getFirestore()) => {
     async deleteChatsOfUser(uid) {
       const snap = await chats.where('participants', 'array-contains', uid).get();
       for (const chat of snap.docs) {
+        // Reported conversations are kept as evidence for the team.
+        const report = await db.collection('Reports').where('chatId', '==', chat.id).limit(1).get();
+        if (!report.empty) continue;
         await db.recursiveDelete(chat.ref);
       }
     },
@@ -208,6 +218,46 @@ const createFirestoreStore = (db = getFirestore()) => {
     async listAdminActions(limit) {
       const snap = await db.collection('AdminActions').orderBy('createdAt', 'desc').limit(limit).get();
       return snap.docs.map(withId);
+    },
+
+    // ---- Suggested meetup places
+    async createSuggestion(suggestion) {
+      return (await db.collection('SpotSuggestions').add(suggestion)).id;
+    },
+
+    async getSuggestion(id) {
+      const snap = await db.collection('SpotSuggestions').doc(id).get();
+      return snap.exists ? withId(snap) : null;
+    },
+
+    async listSuggestions() {
+      const snap = await db.collection('SpotSuggestions').get();
+      return snap.docs.map(withId);
+    },
+
+    async listSuggestionsByUser(uid) {
+      const snap = await db.collection('SpotSuggestions').where('userId', '==', uid).get();
+      return snap.docs.map(withId);
+    },
+
+    async updateSuggestion(id, patch) {
+      await db.collection('SpotSuggestions').doc(id).update(patch);
+    },
+
+    async deleteSuggestionsByUser(uid) {
+      const snap = await db.collection('SpotSuggestions').where('userId', '==', uid).get();
+      await Promise.all(snap.docs.map(d => d.ref.delete()));
+    },
+
+    /** False when a spot with this id already exists. */
+    async createSpot(id, data) {
+      try {
+        await db.collection('meetupSpots').doc(id).create(data);
+        return true;
+      } catch (error) {
+        if (error.code === 6) return false; // ALREADY_EXISTS
+        throw error;
+      }
     },
 
     async deleteListings(ids) {

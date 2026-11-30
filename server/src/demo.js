@@ -13,6 +13,7 @@ const path = require('path');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { createApp } = require('./app');
+const { ApiError } = require('./errors');
 const { createMemoryStore } = require('./store/memoryStore');
 const { createGoogleBooksProvider } = require('./bookProvider');
 const { createMapTilerProvider } = require('./placeProvider');
@@ -75,6 +76,9 @@ const viewerHas = id => VIEWER_LIBRARY.some(b => b.bookId === id);
 // Any real signed-in user is the "viewer": they get VIEWER_LIBRARY as their library.
 const store = {
   ...base,
+  async deleteChatsOfUser() {
+    throw new ApiError(503, 'chats_unavailable', 'Demo mode cannot delete real chats.');
+  },
   async getUsers(uids) {
     const out = await base.getUsers(uids);
     uids.forEach(uid => {
