@@ -56,7 +56,8 @@ const RegisterScreen = ({ navigation }: any) => {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
+        // The bottom inset keeps the footer link above the phone's navigation buttons.
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -102,7 +103,7 @@ const RegisterScreen = ({ navigation }: any) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.cream },
-  content: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24 },
+  content: { flexGrow: 1, paddingHorizontal: 20 },
   topBar: { alignItems: 'flex-start', marginBottom: 16 },
   title: { fontSize: 30, fontWeight: '900', color: colors.heading },
   subtitle: { fontSize: 15, color: colors.muted, marginTop: 6 },

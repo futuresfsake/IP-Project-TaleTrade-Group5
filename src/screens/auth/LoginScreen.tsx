@@ -45,7 +45,8 @@ const LoginScreen = ({ navigation }: any) => {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+      // The bottom inset keeps the footer link above the phone's navigation buttons.
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}
       keyboardShouldPersistTaps="handled"
     >
       <Image source={require('../../assets/logoNoBg.png')} style={styles.logo} resizeMode="contain" />
@@ -77,7 +78,7 @@ const LoginScreen = ({ navigation }: any) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.cream },
-  content: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24 },
+  content: { flexGrow: 1, paddingHorizontal: 20 },
   logo: { width: 150, height: 150, alignSelf: 'center' },
   title: { fontSize: 32, fontWeight: '900', color: colors.heading },
   subtitle: { fontSize: 15, color: colors.muted, marginTop: 6, lineHeight: 22 },
