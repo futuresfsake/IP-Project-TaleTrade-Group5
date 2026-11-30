@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-30 — Messaging fixes
+
+- No push notification is sent between readers when either has blocked the other.
+- Reported conversations are kept when an account or its chats are deleted. Deleting chats needs a recent sign-in.
+- A sign-out made offline finishes removing the push token on a later launch.
+- Reports must name the conversation between the reporter and the reported reader. Publish the updated `firestore.rules`.
+- The chat screen reloads the other reader's profile, so deleted accounts show as deleted.
+- Demo mode no longer reports that chats were deleted.
+
 ## 2026-11-30 — Admin dashboard
 
 - Web dashboard at `/admin`: report review with the conversation, account suspension, listing removal, block overview and an activity log.

@@ -161,12 +161,15 @@ export const subscribeToTyping = (chatId: string, peerId: string, onTyping: (typ
 const peerCache = new Map<string, ChatPeer>();
 
 /** Name and photo of the other reader. null when the account no longer exists. */
-export const getChatPeer = async (uid: string): Promise<ChatPeer | null> => {
-  const cached = peerCache.get(uid);
+export const getChatPeer = async (uid: string, { fresh = false } = {}): Promise<ChatPeer | null> => {
+  const cached = fresh ? undefined : peerCache.get(uid);
   if (cached) return cached;
   const snapshot: any = await getDoc(doc(getFirestore(), 'Users', uid));
   const data = snapshot.data();
-  if (!data) return null;
+  if (!data) {
+    peerCache.delete(uid);
+    return null;
+  }
   const peer: ChatPeer = {
     id: uid,
     username: data.username || 'Reader',

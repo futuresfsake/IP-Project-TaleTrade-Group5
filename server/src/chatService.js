@@ -36,6 +36,7 @@ const createChatService = ({ store, pusher, now = Date.now }) => ({
     if (now() - message.sentAt > NOTIFY_WINDOW_MS) return { delivered: 0 };
 
     const recipientId = participants.find(p => p !== uid);
+    if (await store.isBlockedBetween(uid, recipientId)) return { delivered: 0 };
     const tokens = await store.listPushTokens(recipientId);
     if (tokens.length === 0 || !(await store.claimNotification(chatId, messageId, now()))) return { delivered: 0 };
 

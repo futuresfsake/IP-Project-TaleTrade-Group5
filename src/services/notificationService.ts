@@ -1,6 +1,7 @@
 // Push notifications (Firebase Cloud Messaging). This file registers the device and reads
 // incoming notifications; the TaleTrade API (server/) is what sends them.
 import { PermissionsAndroid, Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   getMessaging,
   getToken,
@@ -11,6 +12,18 @@ import {
 import { getFirestore, doc, setDoc, deleteDoc, serverTimestamp } from '@react-native-firebase/firestore';
 
 const SIGN_OUT_TIMEOUT_MS = 3000;
+const PENDING_KEY = 'push_unregister_pending';
+
+/** Invalidates a token left over from a sign-out that could not reach the server. */
+export const finishPendingUnregister = async (): Promise<void> => {
+  try {
+    if (!(await AsyncStorage.getItem(PENDING_KEY))) return;
+    await deleteToken(getMessaging());
+    await AsyncStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Still offline: the flag stays, so the next launch tries again.
+  }
+};
 
 const tokenRef = (uid: string, token: string) => doc(getFirestore(), 'Users', uid, 'fcmTokens', token);
 
@@ -36,6 +49,7 @@ export const registerForPush = (uid: string): (() => void) => {
   let unsubscribe: (() => void) | undefined;
 
   (async () => {
+    await finishPendingUnregister();
     if (!(await askPermission()) || stopped) return;
     const token = await getToken(getMessaging());
     if (stopped) return;
@@ -58,9 +72,13 @@ export const registerForPush = (uid: string): (() => void) => {
  */
 export const unregisterPush = async (uid: string): Promise<void> => {
   const work = (async () => {
+    await AsyncStorage.setItem(PENDING_KEY, '1');
     const token = await getToken(getMessaging());
     // Not awaited together: invalidating the token still helps if the delete cannot reach the server.
-    await Promise.allSettled([deleteDoc(tokenRef(uid, token)), deleteToken(getMessaging())]);
+    await Promise.allSettled([
+      deleteDoc(tokenRef(uid, token)),
+      deleteToken(getMessaging()).then(() => AsyncStorage.removeItem(PENDING_KEY)),
+    ]);
   })().catch(() => {});
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([work, new Promise<void>(resolve => (timer = setTimeout(resolve, SIGN_OUT_TIMEOUT_MS)))]);

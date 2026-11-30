@@ -137,6 +137,13 @@ const createFirestoreStore = (db = getFirestore()) => {
       }
     },
 
+    /** True when either reader has blocked the other. */
+    async isBlockedBetween(a, b) {
+      const blocked = (owner, other) => db.collection('Users').doc(owner).collection('blocked').doc(other);
+      const snaps = await db.getAll(blocked(a, b), blocked(b, a));
+      return snaps.some(s => s.exists);
+    },
+
     async listPushTokens(uid) {
       const snap = await pushTokens(uid).get();
       return snap.docs.map(d => d.id);
@@ -150,6 +157,9 @@ const createFirestoreStore = (db = getFirestore()) => {
     async deleteChatsOfUser(uid) {
       const snap = await chats.where('participants', 'array-contains', uid).get();
       for (const chat of snap.docs) {
+        // Reported conversations are kept as evidence for the team.
+        const report = await db.collection('Reports').where('chatId', '==', chat.id).limit(1).get();
+        if (!report.empty) continue;
         await db.recursiveDelete(chat.ref);
       }
     },

@@ -95,7 +95,10 @@ service cloud.firestore {
         && request.resource.data.reportedId is string
         && request.resource.data.reportedId.matches('[A-Za-z0-9-]{1,128}')
         && request.resource.data.reportedId != request.auth.uid
-        && request.resource.data.chatId is string
+        && request.resource.data.chatId in [
+          request.auth.uid + '_' + request.resource.data.reportedId,
+          request.resource.data.reportedId + '_' + request.auth.uid
+        ]
         && request.resource.data.reason in ['spam', 'scam', 'harassment', 'inappropriate', 'other']
         && request.resource.data.details is string
         && request.resource.data.details.size() <= 500
