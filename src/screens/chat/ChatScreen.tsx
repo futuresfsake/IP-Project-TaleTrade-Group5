@@ -82,7 +82,7 @@ const ChatScreen = ({ route, navigation }: any) => {
 
   useEffect(() => {
     let active = true;
-    getChatPeer(peerId)
+    getChatPeer(peerId, { fresh: true })
       .then(result => active && setPeer(result))
       .catch(() => active && setFailed(true));
     return () => {
