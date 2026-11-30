@@ -4,8 +4,14 @@ const { createApp } = require('../src/app');
 const { createMemoryStore } = require('../src/store/memoryStore');
 const { createFcmPusher } = require('../src/pushProvider');
 
-const TOKENS = { 'tok-ana': { uid: 'ana' }, 'tok-ben': { uid: 'ben' }, 'tok-carl': { uid: 'carl' } };
 const NOW = 10 * 60 * 1000;
+const FRESH = NOW / 1000 - 10;
+const TOKENS = {
+  'tok-ana': { uid: 'ana', auth_time: FRESH },
+  'tok-ben': { uid: 'ben', auth_time: FRESH },
+  'tok-carl': { uid: 'carl', auth_time: FRESH },
+  'tok-stale': { uid: 'ana', auth_time: 0 },
+};
 const PATH = '/v1/chats/ana_ben/notify';
 
 const servers = [];
