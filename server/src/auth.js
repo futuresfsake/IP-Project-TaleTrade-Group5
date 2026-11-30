@@ -12,7 +12,7 @@ const createAuthMiddleware = verifyToken => async (req, _res, next) => {
   try {
     const decoded = await verifyToken(match[1]);
     if (!decoded || !decoded.uid) return next(unauthorized('Invalid token.'));
-    req.user = { uid: decoded.uid };
+    req.user = { uid: decoded.uid, authTime: decoded.auth_time };
     return next();
   } catch {
     return next(unauthorized('Invalid or expired token.'));
