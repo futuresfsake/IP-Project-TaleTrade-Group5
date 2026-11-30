@@ -14,6 +14,8 @@ const REPORT_STATUSES = ['open', 'actioned', 'dismissed'];
 const MESSAGE_LIMIT = 100;
 const MAX_NOTE = 500;
 const ID = /^[A-Za-z0-9_-]{1,200}$/;
+// A reader id that is safe to use in a document path. Reports carry ids written by clients.
+const UID = /^[A-Za-z0-9-]{1,128}$/;
 
 const requireId = (value, label) => {
   if (typeof value !== 'string' || !ID.test(value)) throw badRequest(`Invalid ${label}.`);
@@ -37,10 +39,11 @@ const createAdminService = ({ store, accounts, now = Date.now }) => {
 
   /** One row per reader, from their sign-in account and profile. Either may be missing. */
   const people = async uids => {
-    const unique = Array.from(new Set(uids.filter(Boolean)));
+    const unique = Array.from(new Set(uids.filter(uid => typeof uid === 'string')));
     const [profiles, found, suspended] = await Promise.all([
-      store.getUsers(unique),
-      Promise.all(unique.map(uid => accounts.get(uid))),
+      store.getUsers(unique.filter(uid => UID.test(uid))),
+      // An unusable id is shown as a deleted account instead of failing the whole page.
+      Promise.all(unique.map(uid => (UID.test(uid) ? accounts.get(uid) : null))),
       store.listSuspended(),
     ]);
     return Object.fromEntries(
@@ -137,7 +140,7 @@ const createAdminService = ({ store, accounts, now = Date.now }) => {
       const [all, blocks, messages, listings, actions] = await Promise.all([
         store.listReports(),
         store.listBlocks(),
-        store.getChatMessages(chatId, MESSAGE_LIMIT),
+        [reporterId, reportedId].every(uid => UID.test(uid)) ? store.getChatMessages(chatId, MESSAGE_LIMIT) : [],
         store.listListingsByOwner(reportedId),
         store.listAdminActions(500),
       ]);
