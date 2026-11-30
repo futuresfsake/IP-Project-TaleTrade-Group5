@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TaleTrade Admin</title>
+  <link rel="stylesheet" href="/admin/styles.css">
+</head>
+<body>
+  <section id="login" class="login" hidden>
+    <form id="login-form" class="card">
+      <h1>TaleTrade Admin</h1>
+      <p class="muted">Sign in to manage reports and accounts.</p>
+      <label>Email <input id="email" type="email" autocomplete="username" required></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+      <p id="login-error" class="error" role="alert"></p>
+      <button type="submit" class="primary">Sign in</button>
+    </form>
+  </section>
+
+  <div id="app" hidden>
+    <header>
+      <strong>TaleTrade Admin</strong>
+      <nav id="nav">
+        <a href="#/overview">Overview</a>
+        <a href="#/reports">Reports</a>
+        <a href="#/users">Users</a>
+        <a href="#/listings">Listings</a>
+        <a href="#/blocks">Blocks</a>
+        <a href="#/activity">Activity</a>
+      </nav>
+      <button id="refresh" type="button">Refresh</button>
+      <button id="logout" type="button">Sign out</button>
+    </header>
+    <main id="view" aria-live="polite"></main>
+  </div>
+
+  <dialog id="action">
+    <form method="dialog" id="action-form">
+      <h2 id="action-title"></h2>
+      <p id="action-body" class="muted"></p>
+      <label>Reason (saved in the activity log)
+        <textarea id="action-note" rows="4" maxlength="500" required></textarea>
+      </label>
+      <p id="action-error" class="error" role="alert"></p>
+      <div class="row end">
+        <button type="button" id="action-cancel">Cancel</button>
+        <button type="submit" id="action-confirm" class="primary">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/admin/app.js"></script>
+</body>
+</html>

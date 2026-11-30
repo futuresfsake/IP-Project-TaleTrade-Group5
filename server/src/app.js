@@ -4,7 +4,10 @@ const { ApiError } = require('./errors');
 const { createAuthMiddleware } = require('./auth');
 const { createRateLimiter } = require('./rateLimit');
 const { createService } = require('./service');
+const { createInactivityCheck } = require('./inactivity');
 const { createChatService } = require('./chatService');
+const { createAdminApi, createAdminSite } = require('./admin/routes');
+const { createAdminSessions } = require('./admin/session');
 const { parseCoords, parseFeedQuery } = require('./validation');
 const { ApiError: HttpError } = require('./errors');
 const { badRequest } = require('./errors');
@@ -23,6 +26,8 @@ const IP_LIMIT = 1200;
  *   bookProvider  - { getBook(id) } upstream book metadata
  *   verifyToken   - (idToken) => Promise<{ uid }>; Firebase Admin's verifyIdToken in production
  *   pusher        - { send(message) } push sender; notifications are off without it
+ *   accounts      - sign-in accounts for the admin dashboard; admin endpoints are off without it
+ *   adminLogin    - { email, password } for the dashboard; nobody can sign in without them
  *   rateLimit     - per-user limiter options; ipRateLimit - the pre-auth, per-address ones
  *   trustProxy    - number of reverse proxies in front of the server (0 when exposed directly)
  */
@@ -36,8 +41,11 @@ const createApp = ({
   ipRateLimit = {},
   trustProxy = 0,
   pusher,
+  accounts,
+  adminLogin,
 }) => {
-  const service = createService({ store, bookProvider, now });
+  const findInactive = accounts ? createInactivityCheck({ accounts, now }) : undefined;
+  const service = createService({ store, bookProvider, now, findInactive });
   const chats = createChatService({ store, pusher, now });
   const app = express();
   app.disable('x-powered-by');
@@ -46,6 +54,8 @@ const createApp = ({
   app.use(express.json({ limit: '10kb' }));
 
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+  // A browser opening the site's address is looking for the dashboard.
+  app.get('/', (_req, res) => res.redirect('/admin/'));
 
   const v1 = express.Router();
   v1.use(createRateLimiter({ now, limit: IP_LIMIT, ...ipRateLimit })); // coarse per-IP guard before auth work
@@ -136,7 +146,11 @@ const createApp = ({
     res.status(204).end();
   }));
 
+  // The admin API has its own sign-in, so it is mounted ahead of the app's Firebase-token routes.
+  const sessions = createAdminSessions({ ...adminLogin, now });
+  app.use('/v1/admin', createAdminApi({ store, accounts, sessions, now }));
   app.use('/v1', v1);
+  app.use('/admin', createAdminSite());
 
   app.use((_req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Unknown endpoint.' } }));
 

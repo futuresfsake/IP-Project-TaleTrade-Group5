@@ -29,6 +29,10 @@ makes TaleTrade's API the product surface and treats Google Books as just one up
 4. Add a push-notification hook (FCM, see `BACKLOG.md`) when a listing becomes `reserved`.
 5. Publish an OpenAPI file generated from the validators.
 
+## Deploy
+
+Hosting on the DCISM server: [DEPLOY.md](DEPLOY.md).
+
 ## Run it
 
 ```powershell
@@ -130,6 +134,44 @@ The app writes messages straight to Firestore (see `firestore.rules`). The API h
 | `DELETE` | `/v1/me/chats` | Deletes the caller's chats, for both participants, and their push tokens (used by Delete account). `204`. |
 
 Push uses Firebase Cloud Messaging through the same service account. Tokens are read from `Users/{uid}/fcmTokens`, and ones FCM reports as dead are removed. Sent notifications are recorded in `Chats/{chatId}/notified`, which only this API can access.
+
+## Admin dashboard
+
+A web page served by this API at **`/admin`** (`http://localhost:3000/admin` locally) for handling reports.
+
+| Page | What an admin can do |
+|------|----------------------|
+| Overview | Open reports by reason, oldest open report, counts of users, suspensions, listings, chats and blocks |
+| Reports | Review a report with both profiles, block status, report history and the conversation; dismiss, mark actioned, suspend, reopen |
+| Users | Search; see a user's reports, blocks, listings and admin history; suspend or restore |
+| Listings | See every listing and remove one |
+| Blocks | Most-blocked users and all blocks (view only) |
+| Activity | Log of admin changes and of opened conversations |
+
+**Set up**
+
+1. Publish `firestore.rules` (suspension is enforced there).
+2. Create `server/.env` (ignored by git) with the sign-in you want, using a password of at least 8 characters:
+
+   ```
+   ADMIN_EMAIL=you@example.com
+   ADMIN_PASSWORD=choose-a-long-password
+   ```
+
+3. Run the real API (`npm start`; demo mode has no dashboard sign-in), open `/admin` and sign in.
+
+This sign-in is separate from app accounts. Sessions last 8 hours and end when the server restarts; 10 attempts per address are allowed every 15 minutes. Serve the dashboard over HTTPS, with a strong password, when it is not on your own computer.
+
+**Inactive accounts.** After 180 days without use (the latest of sign-up, sign-in and token refresh) an account shows as *Inactive*, can be filtered on the Users page, and its listings are hidden from other readers in the Feed, profiles, spots, book details and availability. The owner still sees them, and they reappear when the owner returns. Nothing is stored, changed or deleted, and no warning is sent. The length is `INACTIVE_AFTER_DAYS` in `src/inactivity.js`.
+
+**Suspending** disables sign-in, revokes sessions (this API rejects their tokens at once), writes `Suspended/{uid}` so the rules block new messages, reports and book owner entries, and hides their listings. Restoring does not re-show the listings.
+
+Endpoints are under `/v1/admin`. `POST /login` (`email`, `password`) returns a session token that every other endpoint needs as a bearer token (`401` otherwise); `POST /logout` ends it. Every change needs a `note`, saved in `AdminActions`.
+
+| Method | Path |
+|--------|------|
+| `GET` | `/me`, `/overview`, `/reports?status`, `/reports/:id`, `/users`, `/users/:id`, `/listings`, `/blocks`, `/activity` |
+| `POST` | `/reports/:id/resolve` (`outcome`: `actioned` or `dismissed`, optional `suspend`), `/reports/:id/reopen`, `/users/:id/suspend`, `/users/:id/unsuspend`, `/listings/:id/remove` |
 
 ## Data
 
