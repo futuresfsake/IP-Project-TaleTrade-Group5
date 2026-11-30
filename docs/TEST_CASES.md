@@ -158,12 +158,15 @@ Create A in AUTH-07. Create the others the same way when first needed.
 4. Use `01012000`, two different passwords, and submit.
 5. Use the same password in both fields but only 3 characters.
 6. Try an email that is already registered (after AUTH-07).
+7. Type `02312000` as the birthday and submit.
+8. Enter a 2-character username with everything else valid.
 
 **Expected:**
 - The birthday formats itself as MM-DD-YYYY while typing.
 - Step 1: "Month must be between 01 and 12". Step 2: "Day must be between 01 and 31". Step 3: "Use MM-DD-YYYY format".
 - Step 4: "Passwords do not match".
 - Steps 5 and 6: "Registration Failed" with a reason.
+- Step 7: "That month does not have that many days". Step 8: "Username must be at least 3 characters".
 
 - [ ] Pass  - [ ] Fail — Notes:
 
@@ -476,19 +479,18 @@ Create A in AUTH-07. Create the others the same way when first needed.
 
 ### PROF-05 Change photo
 **Who:** reader A
-1. Tap **Change photo** and allow gallery access.
+1. Tap **Change photo**.
 2. Pick a photo, save, and reopen the app.
 
-**Expected:** The new photo shows in Settings, Profile and Home, and to other readers.
+**Expected:** The phone's photo picker opens without a permission prompt. The new photo shows in Settings, Profile and Home, and to other readers.
 
 - [ ] Pass  - [ ] Fail — Notes:
 
-### PROF-06 Photo permission refused
-**Who:** reader with gallery access not yet allowed
-1. Tap **Change photo** and refuse access.
-2. Tap **Open Settings** in the pop-up.
+### PROF-06 Settings without a connection
+**Who:** reader A
+1. Close the app, clear its storage, log in, then turn off the connection and open Settings.
 
-**Expected:** "Permission Denied", and the button opens the phone's app settings.
+**Expected:** "Couldn’t load your profile", with **Try again** and the Account card (Log out, Delete account).
 
 - [ ] Pass  - [ ] Fail — Notes:
 
@@ -1309,7 +1311,7 @@ S needs a username, an owned book, a Feed post and a chat with A. A reports S fi
 **Who:** reader A
 1. Refresh the Feed and open S's profile.
 
-**Expected:** S's posts are gone. S may still appear in book owner lists (known limit).
+**Expected:** S's posts are gone, and S is no longer listed as an owner in Search, Book Detail or the map (the API must be running).
 
 - [ ] Pass  - [ ] Fail — Notes:
 
@@ -1350,7 +1352,7 @@ chats with B and blocks C. E chats with A, and A **reports** E.
 **Who:** D, signed in more than 5 minutes ago
 1. Delete account → **Delete Everything**.
 
-**Expected:** "Please log out and log back in before deleting." Nothing is deleted.
+**Expected:** "Please log out and log back in before deleting." Nothing is deleted. (Other failures say what went wrong and whether any data was removed.)
 
 - [ ] Pass  - [ ] Fail — Notes:
 
@@ -1726,7 +1728,7 @@ the app or test the Firestore rules.
 - Blocking does not hide profiles or posts.
 - Reports have no rate limit. A report sent offline may say "Report sent" before it uploads.
 - Reported chats are kept after account deletion.
-- Suspended and inactive readers can still appear in book owner lists.
+- When the API is unreachable, suspended and inactive readers can still appear in book owner lists.
 - All admins share one login.
 - The dashboard cannot edit or remove an approved spot, and readers are not notified of a decision.
 

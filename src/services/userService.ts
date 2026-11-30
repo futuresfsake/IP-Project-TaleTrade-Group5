@@ -1,14 +1,15 @@
 import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from '@react-native-firebase/firestore';
 
+/** The profile, or null when there is none. Throws when it can't be read. */
+export const fetchUserProfile = async (uid: string) => {
+  const snapshot = await getDoc(doc(getFirestore(), 'Users', uid));
+  return snapshot.exists() ? snapshot.data() : null;
+};
+
+/** Like fetchUserProfile, but also null when the profile can't be read. */
 export const getUserProfile = async (uid: string) => {
   try {
-    const snapshot = await getDoc(doc(getFirestore(), 'Users', uid));
-    if (snapshot.exists()) {
-      const data = snapshot.data();
-      console.log("Fetched User Data for:", uid, data);
-      return data;
-    }
-    return null;
+    return await fetchUserProfile(uid);
   } catch (error) {
     console.error("Error fetching user profile:", error);
     return null;

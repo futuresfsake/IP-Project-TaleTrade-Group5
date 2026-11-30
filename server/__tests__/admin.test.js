@@ -315,6 +315,22 @@ describe('inactive accounts', () => {
     quiet.mockRestore();
   });
 
+  it('leaves suspended owners out of owner lists until they are restored', async () => {
+    const store = createMemoryStore({
+      myBooks: { ana: [{ bookId: 'dune', title: 'Dune' }], ben: [{ bookId: 'dune', title: 'Dune' }] },
+    });
+    const service = createService({ store, bookProvider: { getBook: async () => null }, now: () => NOW });
+    const owners = async () => (await service.availability('ana')).works[0].owners.map(o => o.id);
+
+    await store.setSuspended('ben', { reason: 'spam', by: 'admin', at: NOW });
+    expect(await owners()).toEqual(['ana']);
+    expect(await service.hiddenOwners('ana')).toEqual({ ids: ['ben'] });
+
+    await store.setSuspended('ben', null);
+    expect(await owners()).toEqual(['ana', 'ben']);
+    expect(await service.hiddenOwners('ana')).toEqual({ ids: [] });
+  });
+
   it("hides an inactive owner's listings from others but not from the owner", async () => {
     const people = { ana: account('ana', { lastRefreshAt: NOW }), ben: account('ben') };
     const spot = { id: 's', name: 'Spot', type: 'mall', lat: 1, lng: 1, active: true };
@@ -333,8 +349,11 @@ describe('inactive accounts', () => {
     expect((await service.getSpot('s', { uid: 'ana' })).listings.map(i => i.id)).toEqual(['ana_emma']);
     expect((await service.listSpots({}))[0].listingCount).toBe(1);
     expect((await service.getBook('dune', { uid: 'ana' })).community.listingCount).toBe(0);
-    const dune = (await service.availability()).works.find(w => w.title === 'Dune');
-    expect(dune.owners[0].listing).toBeNull();
+    // Ben's only book disappears from owner lists, but Ben still sees it.
+    expect((await service.availability('ana')).works.map(w => w.title)).toEqual(['Emma']);
+    expect((await service.availability('ben')).works.map(w => w.title)).toContain('Dune');
+    expect(await service.hiddenOwners('ana')).toEqual({ ids: ['ben'] });
+    expect(await service.hiddenOwners('ben')).toEqual({ ids: [] });
     expect((await service.myListings('ben')).items.map(i => i.id)).toEqual(['ben_dune']);
     // Nothing was changed or removed.
     expect(await store.getListing('ben_dune')).toMatchObject({ status: 'available' });

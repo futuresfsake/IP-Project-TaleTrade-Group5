@@ -94,6 +94,7 @@ npm test   # from the repository root; the server suite lives in server/__tests_
 
 | Method | Path | Description |
 |--------|------|-------------|
+| `GET` | `/v1/hidden-owners` | `{ ids }`: book owners who are suspended or inactive (never the caller). The map uses it, because it reads owners straight from Firestore. |
 | `GET` | `/v1/availability` | Every owned book (editions grouped by title + first author) with its owners and each owner's meetup places (preferred spots, listing spots and pins). Search/Home badges and Book Detail both use it, so they agree. Reads all libraries; paginate or precompute before scaling up. |
 
 ### Feed and listings
@@ -162,9 +163,9 @@ A web page served by this API at **`/admin`** (`http://localhost:3000/admin` loc
 
 This sign-in is separate from app accounts. Sessions last 8 hours and end when the server restarts; 10 attempts per address are allowed every 15 minutes. Serve the dashboard over HTTPS, with a strong password, when it is not on your own computer.
 
-**Inactive accounts.** After 180 days without use (the latest of sign-up, sign-in and token refresh) an account shows as *Inactive*, can be filtered on the Users page, and its listings are hidden from other readers in the Feed, profiles, spots, book details and availability. The owner still sees them, and they reappear when the owner returns. Nothing is stored, changed or deleted, and no warning is sent. The length is `INACTIVE_AFTER_DAYS` in `src/inactivity.js`.
+**Inactive accounts.** After 180 days without use (the latest of sign-up, sign-in and token refresh) an account shows as *Inactive*, can be filtered on the Users page, and it and its listings are hidden from other readers in the Feed, profiles, spots, book details, availability and the map. The owner still sees them, and they reappear when the owner returns. Nothing is stored, changed or deleted, and no warning is sent. The length is `INACTIVE_AFTER_DAYS` in `src/inactivity.js`.
 
-**Suspending** disables sign-in, revokes sessions (this API rejects their tokens at once), writes `Suspended/{uid}` so the rules block new messages, reports and book owner entries, and hides their listings. Restoring does not re-show the listings.
+**Suspending** disables sign-in, revokes sessions (this API rejects their tokens at once), writes `Suspended/{uid}` so the rules block new messages, reports and changes to their profile, books and owner entries (deleting stays allowed), and hides their listings and them from owner lists. Restoring does not re-show the listings.
 
 Endpoints are under `/v1/admin`. `POST /login` (`email`, `password`) returns a session token that every other endpoint needs as a bearer token (`401` otherwise); `POST /logout` ends it. Every change needs a `note`, saved in `AdminActions`.
 

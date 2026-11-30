@@ -1,11 +1,14 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, TextInput, FlatList, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronRight, Search as SearchIcon, X } from 'lucide-react-native';
-import { BookCover, ScreenHeader } from '../component/feed/ui';
+import { AppButton, BookCover, ScreenHeader } from '../component/feed/ui';
 import { useNearby } from '../component/useNearby';
 import { colors, shadow, statusColors } from '../theme/colors';
 import { searchBooks } from '../services/bookService'; 
+
+// Wait for a pause in typing, so each letter is not its own request.
+const SEARCH_DELAY_MS = 400;
 
 const NearbyPill = ({ count }: { count: number }) =>
   count > 0 ? (
@@ -20,18 +23,33 @@ const SearchScreen = ({ navigation }: any) => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const latestRequest = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
-  const handleSearch = async (text: string) => {
+  const runSearch = async (text: string, request: number) => {
+    let books: any[] | null = null;
+    try {
+      books = await searchBooks(text);
+    } catch (error) {
+      console.warn('Search failed:', error);
+    }
+    // A slower, older request must not overwrite the results for what is typed now.
+    if (request !== latestRequest.current) return;
+    setResults(books ?? []);
+    setFailed(books === null);
+    setLoading(false);
+  };
+
+  const handleSearch = (text: string, delay = SEARCH_DELAY_MS) => {
     setQuery(text);
+    setFailed(false);
+    clearTimeout(timer.current);
     const request = ++latestRequest.current;
     if (text.trim().length > 2) {
       setLoading(true);
-      const books = await searchBooks(text);
-      // A slower, older request must not overwrite the results for what is typed now.
-      if (request !== latestRequest.current) return;
-      setResults(books);
-      setLoading(false);
+      timer.current = setTimeout(() => runSearch(text, request), delay);
     } else {
       setResults([]);
       setLoading(false);
@@ -50,7 +68,7 @@ const SearchScreen = ({ navigation }: any) => {
           placeholderTextColor={colors.muted}
           value={query}
           autoFocus
-          onChangeText={handleSearch}
+          onChangeText={text => handleSearch(text)}
         />
         {query ? (
           <TouchableOpacity accessibilityLabel="Clear search" onPress={() => handleSearch('')}>
@@ -68,9 +86,16 @@ const SearchScreen = ({ navigation }: any) => {
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
-            <Text style={styles.hint}>
-              {query.trim().length > 2 ? 'No books match your search.' : 'Type at least 3 characters to search.'}
-            </Text>
+            failed ? (
+              <View style={styles.failed}>
+                <Text style={styles.hint}>Couldn’t search right now. Check your connection.</Text>
+                <AppButton small label="Try again" onPress={() => handleSearch(query, 0)} />
+              </View>
+            ) : (
+              <Text style={styles.hint}>
+                {query.trim().length > 2 ? 'No books match your search.' : 'Type at least 3 characters to search.'}
+              </Text>
+            )
           }
           renderItem={({ item }) => (
             <TouchableOpacity
@@ -99,6 +124,7 @@ const styles = StyleSheet.create({
   loader: { marginTop: 40 },
   list: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 40, gap: 12 },
   hint: { textAlign: 'center', color: colors.muted, marginTop: 40 },
+  failed: { alignItems: 'center', gap: 12 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 20, backgroundColor: colors.white, ...shadow },
   details: { flex: 1, gap: 4 },
   title: { fontSize: 16, fontWeight: '800', color: colors.ink },

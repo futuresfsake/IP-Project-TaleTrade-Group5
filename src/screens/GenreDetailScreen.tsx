@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FlatList, View, Text, StyleSheet, ActivityIndicator, Dimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ScreenHeader } from '../component/feed/ui';
+import { AppButton, ScreenHeader } from '../component/feed/ui';
 import { useNearby } from '../component/useNearby';
 import { colors } from '../theme/colors';
 import { fetchBooksByGenre } from '../services/bookService';
@@ -18,11 +18,14 @@ const GenreDetailScreen = ({ route, navigation }: any) => {
   const { genreName } = route.params; 
   const [books, setBooks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const loadData = async () => {
       try {
         setLoading(true);
+        setFailed(false);
         let query = genreName;
 
         // FIX: If the genre is "Recommended", find the user's preferred genre to search for
@@ -35,13 +38,14 @@ const GenreDetailScreen = ({ route, navigation }: any) => {
         setBooks(results || []);
       } catch (error) {
         console.error("Error fetching genre detail:", error);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
     };
 
     loadData();
-  }, [genreName]);
+  }, [genreName, attempt]);
 
   const header = (
     <ScreenHeader title={genreName || 'Explore'} onBack={() => navigation.goBack()} />
@@ -72,7 +76,16 @@ const GenreDetailScreen = ({ route, navigation }: any) => {
         )}
         contentContainerStyle={styles.list}
         columnWrapperStyle={styles.columnWrapper}
-        ListEmptyComponent={<Text style={styles.empty}>No books found.</Text>}
+        ListEmptyComponent={
+          failed ? (
+            <View style={styles.failed}>
+              <Text style={styles.empty}>Couldn’t load these books. Check your connection.</Text>
+              <AppButton small label="Try again" onPress={() => setAttempt(n => n + 1)} />
+            </View>
+          ) : (
+            <Text style={styles.empty}>No books found.</Text>
+          )
+        }
       />
     </View>
   );
@@ -84,6 +97,7 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40 },
   columnWrapper: { justifyContent: 'space-between', marginBottom: 12 },
   empty: { textAlign: 'center', color: colors.muted, marginTop: 40 },
+  failed: { alignItems: 'center', gap: 12 },
 });
 
 export default GenreDetailScreen;

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getAuth } from '@react-native-firebase/auth';
 import { getUserProfile } from '../services/userService';
 import { useNearby } from '../component/useNearby';
-import { Avatar } from '../component/feed/ui';
+import { AppButton, Avatar } from '../component/feed/ui';
 import { fetchBooksByGenre } from '../services/bookService';
 import { getUserGenres } from '../services/genreService'; 
 import BookCard from '../component/BookCard';
@@ -33,24 +33,31 @@ const HomeScreen = ({ navigation }: any) => {
   );
   const [sections, setSections] = useState<{[key: string]: any[]}>({});
   const [loading, setLoading] = useState(true);
+  // Rows whose books could not be fetched.
+  const [failed, setFailed] = useState<string[]>([]);
+
+  const loadAllData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const userPrefs = await getUserGenres();
+      const recQuery = (userPrefs && userPrefs.length > 0) ? userPrefs[0] : 'fiction';
+      // All rows at once; one that fails does not take the others with it.
+      const results = await Promise.allSettled(
+        GENRES.map(genre => fetchBooksByGenre(genre === 'Recommended' ? recQuery : genre)),
+      );
+      const data: {[key: string]: any[]} = {};
+      results.forEach((result, i) => {
+        if (result.status === 'fulfilled') data[GENRES[i]] = result.value;
+      });
+      setSections(data);
+      setFailed(GENRES.filter((_, i) => results[i].status === 'rejected'));
+    } catch (error) { console.error(error); }
+    finally { setLoading(false); }
+  }, []);
 
   useEffect(() => {
-    const loadAllData = async () => {
-      try {
-        setLoading(true);
-        const userPrefs = await getUserGenres();
-        const recQuery = (userPrefs && userPrefs.length > 0) ? userPrefs[0] : 'fiction';
-        const data: {[key: string]: any[]} = {};
-        for (const genre of GENRES) {
-          const query = genre === 'Recommended' ? recQuery : genre;
-          data[genre] = await fetchBooksByGenre(query);
-        }
-        setSections(data);
-      } catch (error) { console.error(error); } 
-      finally { setLoading(false); }
-    };
     loadAllData();
-  }, []);
+  }, [loadAllData]);
 
   const header = (
     <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
@@ -115,7 +122,14 @@ const HomeScreen = ({ navigation }: any) => {
         </View>
       ) : null}
 
-      {GENRES.map((genre) => (
+      {failed.length > 0 ? (
+        <View style={styles.failed}>
+          <Text style={styles.failedText}>Some books couldn’t be loaded. Check your connection.</Text>
+          <AppButton small label="Try again" onPress={loadAllData} />
+        </View>
+      ) : null}
+
+      {GENRES.filter(genre => !failed.includes(genre)).map((genre) => (
         <View key={genre} style={styles.section}>
           <View style={styles.headerRow}>
             <Text style={styles.genreTitle}>{genre === 'Recommended' ? 'Recommended for you' : genre}</Text>
@@ -146,6 +160,8 @@ const HomeScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.cream },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  failed: { alignItems: 'center', gap: 10, paddingHorizontal: 20, marginBottom: 18 },
+  failedText: { fontSize: 13, color: colors.muted, textAlign: 'center' },
   header: { paddingHorizontal: 20, marginBottom: 18, gap: 14 },
   greetingRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   greetingText: { flex: 1 },
