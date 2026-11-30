@@ -20,7 +20,13 @@ import { sendMessage, toChatSummary } from '../src/services/chatService';
 import { blockUser, reportUser } from '../src/services/safetyService';
 import ListingCard from '../src/component/feed/ListingCard';
 import { Chip } from '../src/component/feed/ui';
-import { parseMessageNotification } from '../src/services/notificationService';
+import {
+  finishPendingUnregister,
+  parseMessageNotification,
+  unregisterPush,
+} from '../src/services/notificationService';
+import { deleteToken } from '@react-native-firebase/messaging';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ChatSummary } from '../src/types';
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -120,6 +126,21 @@ beforeEach(() => {
   (doc as jest.Mock).mockImplementation((...path: unknown[]) =>
     path.length === 1 ? { id: 'msg1' } : { id: path[path.length - 1], path: path.slice(1).join('/') },
   );
+});
+
+describe('signing out offline', () => {
+  it('remembers an unfinished token removal and completes it later', async () => {
+    (deleteToken as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    await unregisterPush('ana');
+    expect(await AsyncStorage.getItem('push_unregister_pending')).toBe('1');
+    await finishPendingUnregister();
+    expect(await AsyncStorage.getItem('push_unregister_pending')).toBeNull();
+  });
+
+  it('leaves nothing pending after a normal sign-out', async () => {
+    await unregisterPush('ana');
+    expect(await AsyncStorage.getItem('push_unregister_pending')).toBeNull();
+  });
 });
 
 describe('sendMessage', () => {
