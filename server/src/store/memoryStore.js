@@ -94,6 +94,10 @@ const createMemoryStore = ({ spots = [], users = {}, myBooks = {}, wishlists = {
       notified.add(key);
       return true;
     },
+    async isBlockedBetween(a, b) {
+      const has = (from, to) => blocks.some(x => x.blockerId === from && x.blockedId === to);
+      return has(a, b) || has(b, a);
+    },
     async listPushTokens(uid) {
       return [...(pushTokens[uid] || [])];
     },
@@ -102,7 +106,7 @@ const createMemoryStore = ({ spots = [], users = {}, myBooks = {}, wishlists = {
     },
     async deleteChatsOfUser(uid) {
       Object.keys(chats)
-        .filter(id => id.split('_').includes(uid))
+        .filter(id => id.split('_').includes(uid) && ![...reportMap.values()].some(r => r.chatId === id))
         .forEach(id => delete chats[id]);
     },
     async listReports() {
