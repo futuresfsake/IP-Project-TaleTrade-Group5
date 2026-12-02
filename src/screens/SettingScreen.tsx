@@ -369,14 +369,6 @@ const SettingScreen = ({ navigation }: any) => {
                 );
               })
             )}
-            <Text style={styles.hint}>Missing a place? Suggest it and an admin will review it.</Text>
-            <AppButton
-              small
-              variant="secondary"
-              label="Suggest a place"
-              onPress={() => navigation.navigate('SuggestSpot')}
-              testID="suggest-place"
-            />
           </View>
 
           <AppButton label="Save changes" onPress={handleSave} loading={saving} />

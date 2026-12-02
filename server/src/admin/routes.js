@@ -46,10 +46,6 @@ const createAdminApi = ({ store, accounts, sessions, now }) => {
   post('/users/:id/unsuspend', req => admin.unsuspendUser(req.admin, req.params.id, req.body));
   get('/listings', () => admin.listings());
   post('/listings/:id/remove', req => admin.removeListing(req.admin, req.params.id, req.body));
-  get('/suggestions', req => admin.suggestions({ status: req.query.status }));
-  get('/suggestions/:id', req => admin.suggestion(req.params.id));
-  post('/suggestions/:id/approve', req => admin.approveSuggestion(req.admin, req.params.id, req.body));
-  post('/suggestions/:id/decline', req => admin.declineSuggestion(req.admin, req.params.id, req.body));
   get('/blocks', () => admin.blocks());
   get('/activity', () => admin.activity());
   return router;
