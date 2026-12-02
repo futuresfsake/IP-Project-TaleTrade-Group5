@@ -34,7 +34,7 @@ import {
   toggleInList,
   validateListingForm,
 } from '../../services/feedHelpers';
-import { getPreferredSpots } from '../../services/map/meetupService';
+import { getPreferredPins, getPreferredSpots } from '../../services/map/meetupService';
 import type { ApiSpot, LibraryBook } from '../../types';
 import { AppButton, BookCover, Chip, EmptyState } from '../../component/feed/ui';
 
@@ -68,17 +68,23 @@ const CreateListingScreen = ({ navigation, route }: any) => {
     setLoadError(null);
     try {
       const uid = getAuth().currentUser?.uid;
-      const [books, allSpots, preferred] = await Promise.all([
+      const [books, allSpots, preferred, ownPlaces] = await Promise.all([
         getMyLibrary(),
         getSpots(),
         uid ? getPreferredSpots(uid) : Promise.resolve([] as string[]),
+        uid ? getPreferredPins(uid) : Promise.resolve([]),
       ]);
       setLibrary(books);
       setSpots(allSpots);
       // Default to the meetup spots the user already chose in Settings.
       const known = new Set(allSpots.map(s => s.id));
       const defaults = preferred.filter(id => known.has(id)).slice(0, MAX_LISTING_SPOTS);
-      setForm(prev => (prev.spotIds.length === 0 ? { ...prev, spotIds: defaults } : prev));
+      // The reader's own places come along too; together they never exceed the limit.
+      setForm(prev =>
+        prev.spotIds.length === 0 && (prev.pins?.length ?? 0) === 0
+          ? { ...prev, spotIds: defaults, pins: ownPlaces.slice(0, MAX_LISTING_SPOTS - defaults.length) }
+          : prev,
+      );
       setOffered(prev => Array.from(new Set([...prev, ...defaults])));
     } catch (e) {
       setLoadError(e instanceof ApiError ? e.message : 'Could not load your library.');
