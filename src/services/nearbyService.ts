@@ -4,7 +4,8 @@
 // A meetup place is nearby when it is a spot you chose in Settings (or a pin right by one), or,
 // only if location access was already granted, within NEARBY_RADIUS_KM of you.
 import { getAuth } from '@react-native-firebase/auth';
-import { getActiveSpots, getPreferredSpots } from './map/meetupService';
+import { getActiveSpots, getPreferredPins, getPreferredSpots } from './map/meetupService';
+import { pinSpotId } from './placeHelpers';
 import { getUserLocationIfAllowed, haversineKm } from './map/locationService';
 import type { Coords } from './map/locationService';
 import { getAvailability } from './feedService';
@@ -96,12 +97,17 @@ export const buildNearby = (works: BookWork[], context: NearbyContext, myUid?: s
 
 export const getNearby = async (): Promise<Nearby> => {
   const uid = getAuth().currentUser?.uid;
-  const [works, preferredIds, spots, coords] = await Promise.all([
+  const [works, preferredIds, ownPlaces, spots, coords] = await Promise.all([
     getAvailability(),
     uid ? getPreferredSpots(uid) : Promise.resolve([] as string[]),
+    uid ? getPreferredPins(uid) : Promise.resolve([]),
     getActiveSpots(),
     getUserLocationIfAllowed(),
   ]);
-  const preferred = spots.filter(s => preferredIds.includes(s.id));
+  // The reader's own places count as nearby just like the spots chosen from the list.
+  const preferred = [
+    ...spots.filter(s => preferredIds.includes(s.id)),
+    ...ownPlaces.map(p => ({ id: pinSpotId(p), lat: p.lat, lng: p.lng })),
+  ];
   return buildNearby(works, { preferred, coords }, uid);
 };

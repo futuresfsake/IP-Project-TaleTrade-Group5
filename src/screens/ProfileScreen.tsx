@@ -16,6 +16,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { getUserProfile } from '../services/userService';
 import { getUserInventory } from '../services/userbookService';
 import { getSpot } from '../services/map/meetupService';
+import { cleanPins } from '../services/placeHelpers';
 
 const ProfileScreen = ({ navigation, route }: any) => {
   const insets = useSafeAreaInsets();
@@ -70,7 +71,8 @@ const ProfileScreen = ({ navigation, route }: any) => {
 
         const spotIds: string[] = Array.isArray(userData.preferredSpots) ? userData.preferredSpots : [];
         const spots = await Promise.all(spotIds.map(id => getSpot(id)));
-        setSpotNames(spots.filter(s => s && s.active).map(s => s!.name));
+        const own = cleanPins(userData.preferredPins).map(p => p.name);
+        setSpotNames([...spots.filter(s => s && s.active).map(s => s!.name), ...own]);
       }
 
       const inventory = await getUserInventory(targetUid);

@@ -7,11 +7,13 @@ service cloud.firestore {
     match /Users/{userId} {
       allow read: if isSignedIn();
       allow create: if isUser(userId) && notSuspended()
-        && request.resource.data.keys().hasOnly(profileKeys());
+        && request.resource.data.keys().hasOnly(profileKeys())
+        && validPlaces();
       // Only changed keys are checked, so older profiles that still hold email or birthday
       // (until scripts/movePrivateUserFields.js runs) can still be edited, but never gain them.
       allow update: if isUser(userId) && notSuspended()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(profileKeys());
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(profileKeys())
+        && validPlaces();
       allow delete: if isUser(userId);
     }
 
@@ -176,7 +178,14 @@ service cloud.firestore {
 
     // The public profile fields the app writes (authService, userService, genreService, meetupService).
     function profileKeys() {
-      return ['username', 'bio', 'photoURL', 'socialLink', 'genres', 'preferredSpots', 'createdAt', 'lastUpdated'];
+      return ['username', 'bio', 'photoURL', 'socialLink', 'genres', 'preferredSpots', 'preferredPins', 'createdAt', 'lastUpdated'];
+    }
+
+    // Curated spots and the reader's own pinned places together stay within the limit of 3.
+    function validPlaces() {
+      let data = request.resource.data;
+      return (!('preferredPins' in data) || (data.preferredPins is list && data.preferredPins.size() <= 3))
+        && data.get('preferredSpots', []).size() + data.get('preferredPins', []).size() <= 3;
     }
 
     function ownerKeys() {

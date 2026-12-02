@@ -11,7 +11,8 @@ import {
   writeBatch,
   serverTimestamp,
 } from '@react-native-firebase/firestore';
-import type { MeetupSpot, SpotBook } from '../../types';
+import type { MeetupSpot, PinnedPlace, SpotBook } from '../../types';
+import { cleanPins } from '../placeHelpers';
 
 // Firestore allows at most 30 values in an array-contains-any filter.
 const ARRAY_CONTAINS_ANY_LIMIT = 30;
@@ -253,23 +254,40 @@ export const getPreferredSpots = async (uid: string): Promise<string[]> => {
   }
 };
 
+/** The reader's own places (see placeHelpers). Empty on any failure and for new accounts. */
+export const getPreferredPins = async (uid: string): Promise<PinnedPlace[]> => {
+  try {
+    const snapshot = await getDoc(doc(getFirestore(), 'Users', uid));
+    return cleanPins(snapshot.exists() ? snapshot.data()?.preferredPins : null);
+  } catch (error) {
+    console.error('Error fetching preferred places:', error);
+    return [];
+  }
+};
+
 /**
  * Saves Users/{uid}.preferredSpots and rewrites spotIds (plus the denormalized
  * book fields) on every bookOwners/.../owners/{uid} doc built from the user's
  * myBooks. This also backfills owner docs created before these fields existed.
  */
-export const setPreferredSpots = async (uid: string, spotIds: string[]): Promise<void> => {
-  if (spotIds.length > MAX_PREFERRED_SPOTS) {
-    throw new Error(`You can pick at most ${MAX_PREFERRED_SPOTS} meetup spots.`);
-  }
+export const setPreferredSpots = async (
+  uid: string,
+  spotIds: string[],
+  pins: PinnedPlace[] = [],
+): Promise<void> => {
   const unique = Array.from(new Set(spotIds));
+  const own = cleanPins(pins);
+  // Curated spots and the reader's own places share one limit.
+  if (unique.length + own.length > MAX_PREFERRED_SPOTS) {
+    throw new Error(`You can pick at most ${MAX_PREFERRED_SPOTS} meetup places.`);
+  }
 
   try {
     const db = getFirestore();
 
     await setDoc(
       doc(db, 'Users', uid),
-      { preferredSpots: unique, lastUpdated: serverTimestamp() },
+      { preferredSpots: unique, preferredPins: own, lastUpdated: serverTimestamp() },
       { merge: true },
     );
 

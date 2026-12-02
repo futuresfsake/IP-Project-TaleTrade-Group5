@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity,
+  View, Text, StyleSheet, TouchableOpacity, TextInput,
    ScrollView, KeyboardAvoidingView,
   Platform, Image, ActivityIndicator,
 } from 'react-native';
@@ -8,7 +8,7 @@ import { clearChatPeerCache, deleteMyChats } from '../services/chatService';
 import { unregisterPush } from '../services/notificationService';
 import { deleteMyBlockList } from '../services/safetyService';
 import { dialog } from '../component/ui/AppDialog';
-import { ChevronRight, User, Trash2, CheckCircle, LogOut } from 'lucide-react-native';
+import { ChevronRight, User, Trash2, LogOut, MapPin, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
 import { AppButton, Field, ScreenHeader } from '../component/feed/ui';
@@ -16,8 +16,10 @@ import { colors, shadow } from '../theme/colors';
 import { getAuth, signOut as firebaseSignOut, deleteUser } from '@react-native-firebase/auth';
 import { getFirestore, doc, collection, getDocs, writeBatch } from '@react-native-firebase/firestore';
 import { updateUserInDb, fetchUserProfile, updateUserBio, updateUserProfileImage, updateUserSocialLink } from '../services/userService';
-import { getActiveSpots, setPreferredSpots, toggleSpotSelection, MAX_PREFERRED_SPOTS } from '../services/map/meetupService';
-import type { MeetupSpot } from '../types';
+import { getActiveSpots, setPreferredSpots, MAX_PREFERRED_SPOTS } from '../services/map/meetupService';
+import { cleanPins, nameTheBlanks, placesLeft } from '../services/placeHelpers';
+import { takePickedPlaces } from '../services/placePicker';
+import type { MeetupSpot, PinnedPlace } from '../types';
 import { deleteMyListings } from '../services/feedService';
 import { ApiError } from '../services/apiClient';
 import { deleteAccountProblem } from '../services/accountHelpers';
@@ -37,8 +39,10 @@ const SettingScreen = ({ navigation }: any) => {
   const [tempImage, setTempImage] = useState<string | null>(null);
   const [spots, setSpots] = useState<MeetupSpot[]>([]);
   const [selectedSpots, setSelectedSpots] = useState<string[]>([]);
-  const [spotLimitHit, setSpotLimitHit] = useState(false);
   const [savedSpots, setSavedSpots] = useState<string[]>([]);
+  // The reader's own places, pinned on the map. They are saved with the rest of this screen.
+  const [pins, setPins] = useState<PinnedPlace[]>([]);
+  const [savedPins, setSavedPins] = useState<PinnedPlace[]>([]);
   const [saving, setSaving] = useState(false);
   // The profile fields as last loaded, to know whether anything is unsaved.
   const [original, setOriginal] = useState<{ name: string; bio: string; link: string } | null>(null);
@@ -52,7 +56,8 @@ const SettingScreen = ({ navigation }: any) => {
       newBio !== original.bio ||
       newSocialLink !== original.link ||
       tempImage !== profileImage ||
-      selectedSpots.join(',') !== savedSpots.join(','));
+      selectedSpots.join(',') !== savedSpots.join(',') ||
+      JSON.stringify(pins) !== JSON.stringify(savedPins));
   usePreventRemove(dirty, ({ data }) => {
     dialog.alert('Discard your changes?', 'They have not been saved.', [
       { text: 'Keep editing', style: 'cancel' },
@@ -68,6 +73,7 @@ const SettingScreen = ({ navigation }: any) => {
           }
           setTempImage(profileImage);
           setSelectedSpots(savedSpots);
+          setPins(savedPins);
           navigation.dispatch(data.action);
         },
       },
@@ -82,6 +88,13 @@ const SettingScreen = ({ navigation }: any) => {
   dirtyRef.current = dirty;
   useFocusEffect(
     useCallback(() => {
+      // Coming back from the map: show what was chosen there, without reloading over it.
+      const picked = takePickedPlaces();
+      if (picked) {
+        setSelectedSpots(picked.spotIds);
+        setPins(picked.pins);
+        return;
+      }
       if (!dirtyRef.current) loadUserData();
     }, []),
   );
@@ -111,6 +124,9 @@ const SettingScreen = ({ navigation }: any) => {
 
     const activeSpots = await spotsRequest;
     const saved: string[] = Array.isArray(userData.preferredSpots) ? userData.preferredSpots : [];
+    const ownPlaces = cleanPins(userData.preferredPins);
+    setPins(ownPlaces);
+    setSavedPins(ownPlaces);
     if (activeSpots) {
       setSpots(activeSpots);
       // Drop saved picks that are no longer active so they can't be re-saved.
@@ -162,12 +178,6 @@ const SettingScreen = ({ navigation }: any) => {
     setTempImage(result.secure_url);
   };
 
-  const handleToggleSpot = (spotId: string) => {
-    const result = toggleSpotSelection(selectedSpots, spotId);
-    setSelectedSpots(result.spotIds);
-    setSpotLimitHit(result.limitReached);
-  };
-
   /** Saves everything on this screen: photo, profile fields and meetup spots. */
   const handleSave = async () => {
     const user = getAuth().currentUser;
@@ -188,9 +198,12 @@ const SettingScreen = ({ navigation }: any) => {
       await updateUserBio(user.uid, newBio.trim());
       await updateUserSocialLink(user.uid, newSocialLink.trim());
       // Only rewrite the spots when they changed (it also updates every owned book).
-      if (selectedSpots.join(',') !== savedSpots.join(',')) {
-        await setPreferredSpots(user.uid, selectedSpots);
+      const named = nameTheBlanks(pins);
+      if (selectedSpots.join(',') !== savedSpots.join(',') || JSON.stringify(named) !== JSON.stringify(savedPins)) {
+        await setPreferredSpots(user.uid, selectedSpots, named);
         setSavedSpots(selectedSpots);
+        setSavedPins(named);
+        setPins(named);
       }
       dialog.alert("Success!", "Your changes are saved ✨", [
         { text: "OK", onPress: () => setDone(true) }
@@ -342,33 +355,71 @@ const SettingScreen = ({ navigation }: any) => {
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Meetup preferences</Text>
-            <Text style={[styles.hint, spotLimitHit && styles.limit]}>
-              {spotLimitHit
-                ? `You can only pick ${MAX_PREFERRED_SPOTS} spots. Deselect one to choose another.`
-                : `Pick up to ${MAX_PREFERRED_SPOTS} public places · ${selectedSpots.length}/${MAX_PREFERRED_SPOTS} selected`}
+            <Text style={styles.hint}>
+              Where you can meet other readers · {selectedSpots.length + pins.length}/{MAX_PREFERRED_SPOTS} places
             </Text>
-            {spots.length === 0 ? (
-              <Text style={styles.hint}>No meetup spots are available yet.</Text>
-            ) : (
-              spots.map(spot => {
-                const selected = selectedSpots.includes(spot.id);
-                return (
+            {selectedSpots.length + pins.length === 0 ? (
+              <Text style={styles.hint}>
+                You haven’t added any places yet. Add the public places you’re happy to meet at; other readers see them on your profile.
+              </Text>
+            ) : null}
+
+            {selectedSpots.map(id => {
+              const spot = spots.find(s => s.id === id);
+              return (
+                <View key={id} style={styles.pinRow}>
+                  <MapPin color={colors.purple} size={18} />
+                  <View style={styles.flex}>
+                    <Text style={styles.spotName}>{spot?.name ?? 'Meetup spot'}</Text>
+                    {spot ? <Text style={styles.spotMeta}>{spot.type} · {spot.city}</Text> : null}
+                  </View>
                   <TouchableOpacity
-                    key={spot.id}
-                    style={[styles.spotRow, selected && styles.spotRowSelected]}
-                    onPress={() => handleToggleSpot(spot.id)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={`Remove ${spot?.name ?? 'this place'}`}
+                    onPress={() => setSelectedSpots(prev => prev.filter(x => x !== id))}
                   >
-                    <View style={styles.flex}>
-                      <Text style={styles.spotName}>{spot.name}</Text>
-                      <Text style={styles.spotMeta}>{spot.type} · {spot.city}</Text>
-                    </View>
-                    {selected && <CheckCircle color={colors.accent} size={20} />}
+                    <X color={colors.muted} size={18} />
                   </TouchableOpacity>
-                );
-              })
-            )}
+                </View>
+              );
+            })}
+
+            {pins.map((pin, i) => (
+              <View key={`${pin.lat}-${pin.lng}`} style={styles.pinRow}>
+                <MapPin color={colors.purple} size={18} />
+                <TextInput
+                  style={styles.pinInput}
+                  value={pin.name}
+                  onChangeText={name => setPins(prev => prev.map((p, n) => (n === i ? { ...p, name } : p)))}
+                  maxLength={60}
+                  accessibilityLabel={`Name of your place ${i + 1}`}
+                  selectTextOnFocus
+                />
+                <TouchableOpacity
+                  accessibilityLabel={`Remove ${pin.name || 'this place'}`}
+                  onPress={() =>
+                    dialog.alert('Remove this place?', pin.name, [
+                      { text: 'Keep', style: 'cancel' },
+                      { text: 'Remove', style: 'destructive', onPress: () => setPins(prev => prev.filter((_, n) => n !== i)) },
+                    ])
+                  }
+                >
+                  <X color={colors.muted} size={18} />
+                </TouchableOpacity>
+              </View>
+            ))}
+
+            <Text style={styles.hint}>
+              Pick a listed public spot or pin your own on the map. Your places are yours straight away, with no approval.
+            </Text>
+            <AppButton
+              small
+              variant="secondary"
+              label={placesLeft(selectedSpots.length, pins.length) === 0 ? 'Change my places' : 'Add a place'}
+              onPress={() =>
+                navigation.navigate('ChooseSpots', { selected: selectedSpots, pins, max: MAX_PREFERRED_SPOTS, returnTo: 'Settings' })
+              }
+              testID="add-own-place"
+            />
           </View>
 
           <AppButton label="Save changes" onPress={handleSave} loading={saving} />
@@ -394,8 +445,9 @@ const styles = StyleSheet.create({
   photoImage: { width: '100%', height: '100%' },
   hint: { fontSize: 13, color: colors.muted },
   limit: { color: colors.danger, fontWeight: '700' },
-  spotRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.field, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: 'transparent' },
-  spotRowSelected: { borderColor: colors.accent, backgroundColor: colors.selected },
+  subTitle: { fontSize: 14, fontWeight: '800', color: colors.heading, marginTop: 8 },
+  pinRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.field, paddingHorizontal: 12, borderRadius: 16 },
+  pinInput: { flex: 1, minHeight: 44, fontSize: 14, fontWeight: '700', color: colors.ink, padding: 0 },
   spotName: { fontSize: 14, fontWeight: '700', color: colors.ink },
   spotMeta: { fontSize: 12, color: colors.muted, marginTop: 1, textTransform: 'capitalize' },
   accountRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },

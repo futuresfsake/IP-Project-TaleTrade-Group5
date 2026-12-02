@@ -20,6 +20,21 @@ const round2 = n => Math.round(n * 100) / 100;
 const listingId = (uid, bookId) => `${uid}_${bookId}`;
 const splitAuthors = author =>
   typeof author === 'string' && author.trim() ? author.split(/,\s*/) : ['Unknown Author'];
+/** A reader's own places from their profile; written by the app, so only well-formed ones are used. */
+const profilePins = user =>
+  (Array.isArray(user.preferredPins) ? user.preferredPins : [])
+    .filter(
+      p =>
+        p &&
+        typeof p.name === 'string' &&
+        p.name.trim() &&
+        Number.isFinite(p.lat) &&
+        Number.isFinite(p.lng) &&
+        Math.abs(p.lat) <= 90 &&
+        Math.abs(p.lng) <= 180,
+    )
+    .slice(0, 3)
+    .map(p => ({ name: p.name.trim().slice(0, 60), lat: p.lat, lng: p.lng }));
 const httpsUrl = url => (typeof url === 'string' && url ? url.replace(/^http:/, 'https:') : null);
 
 const toSpotDto = (spot, coords) => {
@@ -201,7 +216,7 @@ const createService = ({ store, bookProvider, now = Date.now, findInactive = asy
           const spot = spotsById.get(spotId);
           if (spot) places.set(spotId, toSpotDto(spot));
         });
-        entry.listings.flatMap(l => pinsToSpots(l)).forEach(pin => {
+        [...pinsToSpots({ customSpots: profilePins(user) }), ...entry.listings.flatMap(l => pinsToSpots(l))].forEach(pin => {
           const placeId = `pin-${pin.lat},${pin.lng}`;
           places.set(placeId, { ...pin, id: placeId });
         });

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 — Own meetup places
+
+- Settings → Meetup preferences no longer lists every ready-made spot. It starts **empty** for new accounts, and readers add their own places with **Add a place**: pick a listed public spot or pin one on the map. Places are saved with **Save changes**, shown at once, and need no admin approval.
+- Readers can rename or remove their places in Settings. Listed spots and pinned places share one limit of 3.
+- Their places also fill the listing form, count as nearby for them, and show on their profile and to other readers in owner lists.
+- Publish the updated `firestore.rules` (the profile accepts a new `preferredPins` field, at most 3 places in total) and deploy the API.
+
 ## 2026-12-02 — Spot suggestions removed
 
 - Settings → Meetup preferences no longer has **Suggest a place**; readers pin a place on the map when they post a listing.

@@ -19,6 +19,8 @@ import { MAPTILER_API_KEY } from '@env';
 import { Check, ChevronLeft, MapPin, Search, ShieldCheck, X } from 'lucide-react-native';
 import { colors, statusColors } from '../../theme/colors';
 import { getPlaceName, getSpots } from '../../services/feedService';
+import { nameTheBlanks } from '../../services/placeHelpers';
+import { setPickedPlaces } from '../../services/placePicker';
 import { ApiError } from '../../services/apiClient';
 import { formatDistance, getUserLocation } from '../../services/map/locationService';
 import type { Coords } from '../../services/map/locationService';
@@ -173,7 +175,13 @@ const ChooseSpotsScreen = ({ navigation, route }: any) => {
     confirmed.current = true;
     // Hand the choice back to the screen that opened this one.
     // popTo returns to the open form; `navigate` would push a second, empty one.
-    const named = pins.map((p, i) => ({ ...p, name: p.name.trim() || `Pinned location ${i + 1}` }));
+    const named = nameTheBlanks(pins);
+    if (route?.params?.returnTo === 'Settings') {
+      // Settings sits inside the tabs, so the choice waits in placePicker until it is shown again.
+      setPickedPlaces({ spotIds: selected, pins: named });
+      navigation.goBack();
+      return;
+    }
     navigation.popTo('CreateListing', { spotIds: selected, pins: named }, { merge: true });
   };
 
