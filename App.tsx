@@ -16,7 +16,6 @@ import MapScreen from './src/screens/map/MapScreen';
 import CreateListingScreen from './src/screens/feed/CreateListingScreen';
 import { DialogHost } from './src/component/ui/AppDialog';
 import ChooseSpotsScreen from './src/screens/feed/ChooseSpotsScreen';
-import SuggestSpotScreen from './src/screens/SuggestSpotScreen';
 import ChatScreen from './src/screens/chat/ChatScreen';
 import NotificationHost from './src/component/chat/NotificationHost';
 import { finishPendingUnregister } from './src/services/notificationService';
@@ -51,9 +50,17 @@ const App = () => {
       if (userState) setUser(userState);
     });
 
+    // updateProfile + reload (PickAGenreScreen) raise only onUserChanged, not onIdTokenChanged.
+    // Without this, a new reader stays on onboarding after picking genres.
+    // There is no modular version of onUserChanged, so it is called on the instance.
+    const profileSubscriber = auth.onUserChanged((userState) => {
+      if (userState) setUser(userState);
+    });
+
     return () => {
       authSubscriber();
       userSubscriber();
+      profileSubscriber();
     };
   }, [initializing]);
 
@@ -116,13 +123,6 @@ const App = () => {
                   name="CreateListing"
                   component={CreateListingScreen}
                   key="create-listing-screen"
-                />
-
-                {/* Opened from Settings > Meetup preferences */}
-                <RootStack.Screen
-                  name="SuggestSpot"
-                  component={SuggestSpotScreen}
-                  key="suggest-spot-screen"
                 />
 
                 <RootStack.Screen

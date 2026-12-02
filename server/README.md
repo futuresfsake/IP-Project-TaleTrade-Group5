@@ -94,13 +94,14 @@ npm test   # from the repository root; the server suite lives in server/__tests_
 
 | Method | Path | Description |
 |--------|------|-------------|
+| `GET` | `/v1/hidden-owners` | `{ ids }`: book owners who are suspended or inactive (never the caller). The map uses it, because it reads owners straight from Firestore. |
 | `GET` | `/v1/availability` | Every owned book (editions grouped by title + first author) with its owners and each owner's meetup places (preferred spots, listing spots and pins). Search/Home badges and Book Detail both use it, so they agree. Reads all libraries; paginate or precompute before scaling up. |
 
 ### Feed and listings
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/v1/feed?filter&lat&lng&radiusKm&limit&cursor` | Visible (available/reserved) listings, newest first. Your own are included and flagged `isMine`. `filter`: `all` (default), `available`, `nearby` (needs coordinates; `radiusKm` 1–50, default 10), `wishlist` (other readers' listings of books on your wishlist). `limit` 1–50 (default 20). Returns `{ items, nextCursor }`; pass `nextCursor` back as `cursor`. |
+| `GET` | `/v1/feed?filter&lat&lng&radiusKm&limit&cursor` | Visible (available/reserved) listings, newest first. Your own are included and flagged `isMine`. `filter`: `all` (default), `available`, `nearby` (needs coordinates; `radiusKm` 1–50, default 10), `wishlist` (other readers' listings of books on your wishlist). `limit` 1–50 (default 20). Returns `{ items, nextCursor }`; pass `nextCursor` back unchanged as `cursor`. It is an opaque string (`<updatedAt>_<listingId>`), so listings saved in the same millisecond are not skipped; a bare number from older app versions is still accepted. |
 | `GET` | `/v1/me/listings` | Your listings (all statuses) and `summary { listed, available, reserved }`. |
 | `GET` | `/v1/me/books` | Your library, each book with `listing: { id, status } \| null` (powers the "List a book" picker). |
 | `POST` | `/v1/listings` | Create. Body: `bookId`, `condition` (`like_new`/`good`/`fair`/`well_loved`), `exchange[]` (`trade`/`lend`/`give_away`), `spotIds[]` and/or `customSpots[]` (`{ name, lat, lng }`, pinned on the map; 1–3 places in total), optional `availableTimes` (≤ 80), `note` (≤ 280), `status`. `201` with the feed item. Errors: `400`, `404 book_not_in_library`, `409 listing_exists`. |
@@ -162,9 +163,9 @@ A web page served by this API at **`/admin`** (`http://localhost:3000/admin` loc
 
 This sign-in is separate from app accounts. Sessions last 8 hours and end when the server restarts; 10 attempts per address are allowed every 15 minutes. Serve the dashboard over HTTPS, with a strong password, when it is not on your own computer.
 
-**Inactive accounts.** After 180 days without use (the latest of sign-up, sign-in and token refresh) an account shows as *Inactive*, can be filtered on the Users page, and its listings are hidden from other readers in the Feed, profiles, spots, book details and availability. The owner still sees them, and they reappear when the owner returns. Nothing is stored, changed or deleted, and no warning is sent. The length is `INACTIVE_AFTER_DAYS` in `src/inactivity.js`.
+**Inactive accounts.** After 180 days without use (the latest of sign-up, sign-in and token refresh) an account shows as *Inactive*, can be filtered on the Users page, and it and its listings are hidden from other readers in the Feed, profiles, spots, book details, availability and the map. The owner still sees them, and they reappear when the owner returns. Nothing is stored, changed or deleted, and no warning is sent. The length is `INACTIVE_AFTER_DAYS` in `src/inactivity.js`.
 
-**Suspending** disables sign-in, revokes sessions (this API rejects their tokens at once), writes `Suspended/{uid}` so the rules block new messages, reports and book owner entries, and hides their listings. Restoring does not re-show the listings.
+**Suspending** disables sign-in, revokes sessions (this API rejects their tokens at once), writes `Suspended/{uid}` so the rules block new messages, reports and changes to their profile, books and owner entries (deleting stays allowed), and hides their listings and them from owner lists. Restoring does not re-show the listings.
 
 Endpoints are under `/v1/admin`. `POST /login` (`email`, `password`) returns a session token that every other endpoint needs as a bearer token (`401` otherwise); `POST /logout` ends it. Every change needs a `note`, saved in `AdminActions`.
 
@@ -173,19 +174,9 @@ Endpoints are under `/v1/admin`. `POST /login` (`email`, `password`) returns a s
 | `GET` | `/me`, `/overview`, `/reports?status`, `/reports/:id`, `/users`, `/users/:id`, `/listings`, `/blocks`, `/activity` |
 | `POST` | `/reports/:id/resolve` (`outcome`: `actioned` or `dismissed`, optional `suspend`), `/reports/:id/reopen`, `/users/:id/suspend`, `/users/:id/unsuspend`, `/listings/:id/remove` |
 
-## Suggested meetup spots
+## Suggested meetup spots (removed)
 
-Readers suggest places from Settings in the app; an admin reviews them on the dashboard's **Suggestions** page, can correct the details, then approves or declines with a reason the reader sees. Approving adds an active `meetupSpots` document. The app lists it at once; this API's spot cache catches up within a minute.
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/v1/spot-suggestions` | `name` (3–60), `type`, `lat`, `lng`, `city`, optional `address`, `openHours`, `note`. `201`; `409` `spot_exists`, `suggestion_exists`, or `too_many_suggestions` (5 pending). |
-| `GET` | `/v1/me/spot-suggestions` | The caller's suggestions with status and the review note. |
-| `GET` | `/v1/admin/suggestions?status`, `/v1/admin/suggestions/:id` | Review queue; one suggestion with existing spots within 200 m. |
-| `POST` | `/v1/admin/suggestions/:id/approve` | `note` and `place` (the corrected details, optional `safetyNote`). |
-| `POST` | `/v1/admin/suggestions/:id/decline` | `note`. |
-
-Suggestions are stored in `SpotSuggestions`, which only this API can access, so no rules change is needed. Deleting an account removes its suggestions; approved spots stay.
+Readers can no longer suggest meetup places, and the dashboard has no **Suggestions** page. Readers pin a place on the map when they post a listing instead. Existing `SpotSuggestions` documents are left in place; deleting an account still removes the reader's. Spots that were already approved stay.
 
 ## Data
 

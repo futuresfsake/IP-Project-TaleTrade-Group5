@@ -162,6 +162,10 @@ export const tallyWishlistSpots = (
   return tallySpotCounts(eligible, spotIds);
 };
 
+/** Owner rows without those of suspended or inactive readers. */
+const visibleRows = (rows: OwnerRow[], hiddenOwnerIds: ReadonlySet<string>) =>
+  rows.filter(r => !r.userId || !hiddenOwnerIds.has(r.userId));
+
 /**
  * Book availability per active spot, aggregated client-side (throws on failure):
  * `counts` = owner/book pairs at the spot, `wishlistCounts` = those matching the wishlist.
@@ -169,6 +173,7 @@ export const tallyWishlistSpots = (
 export const getSpotAvailability = async (
   wishlistBookIds: string[] = [],
   excludeUserId?: string,
+  hiddenOwnerIds: ReadonlySet<string> = new Set(),
 ): Promise<{ counts: Record<string, number>; wishlistCounts: Record<string, number> }> => {
   const spotIds = (await getActiveSpots()).map(s => s.id);
   const counts = tallySpotCounts([], spotIds);
@@ -178,7 +183,7 @@ export const getSpotAvailability = async (
     for (const ids of chunk(spotIds, ARRAY_CONTAINS_ANY_LIMIT)) {
       const q = query(collectionGroup(db, 'owners'), where('spotIds', 'array-contains-any', ids));
       const snapshot = await getDocs(q);
-      const rows = snapshot.docs.map(d => d.data() as OwnerRow);
+      const rows = visibleRows(snapshot.docs.map(d => d.data() as OwnerRow), hiddenOwnerIds);
       Object.assign(counts, tallySpotCounts(rows, ids));
       Object.assign(wishlistCounts, tallyWishlistSpots(rows, ids, wishlistBookIds, excludeUserId));
     }
@@ -205,10 +210,13 @@ export const getWishlistBookIds = async (uid: string): Promise<string[]> => {
 };
 
 /** Union of the spot ids chosen by everyone who owns `bookId` (throws on failure). */
-export const getSpotIdsForBook = async (bookId: string): Promise<string[]> => {
+export const getSpotIdsForBook = async (
+  bookId: string,
+  hiddenOwnerIds: ReadonlySet<string> = new Set(),
+): Promise<string[]> => {
   try {
     const snapshot = await getDocs(collection(getFirestore(), 'bookOwners', bookId, 'owners'));
-    return uniqueSpotIds(snapshot.docs.map(d => d.data() as OwnerRow));
+    return uniqueSpotIds(visibleRows(snapshot.docs.map(d => d.data() as OwnerRow), hiddenOwnerIds));
   } catch (error) {
     console.error('Error fetching spots for book:', error);
     throw error;

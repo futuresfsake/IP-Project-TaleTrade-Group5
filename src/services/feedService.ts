@@ -22,7 +22,7 @@ export interface FeedParams {
   filter?: FeedFilter;
   coords?: Coords | null;
   radiusKm?: number;
-  cursor?: number | null;
+  cursor?: string | null;
   limit?: number;
 }
 
@@ -75,6 +75,10 @@ export const getUserListings = async (userId: string): Promise<FeedItem[]> =>
 /** Everyone's books and where they can meet: the one source for owner lists and badges. */
 export const getAvailability = async (): Promise<BookWork[]> =>
   (await apiRequest<{ works: BookWork[] }>('GET', '/v1/availability')).works;
+
+/** Suspended and inactive owners, for screens that read book owners from Firestore. */
+export const getHiddenOwnerIds = async (): Promise<string[]> =>
+  (await apiRequest<{ ids: string[] }>('GET', '/v1/hidden-owners')).ids;
 
 export const getBookDetails = (bookId: string, coords?: Coords | null) =>
   apiRequest<BookDetails>('GET', `/v1/books/${encodeURIComponent(bookId)}`, { query: coordQuery(coords) });

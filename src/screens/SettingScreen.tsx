@@ -3,7 +3,6 @@ import {
   View, Text, StyleSheet, TouchableOpacity,
    ScrollView, KeyboardAvoidingView,
   Platform, Image, ActivityIndicator,
-  Linking, PermissionsAndroid,
 } from 'react-native';
 import { clearChatPeerCache, deleteMyChats } from '../services/chatService';
 import { unregisterPush } from '../services/notificationService';
@@ -16,11 +15,12 @@ import { AppButton, Field, ScreenHeader } from '../component/feed/ui';
 import { colors, shadow } from '../theme/colors';
 import { getAuth, signOut as firebaseSignOut, deleteUser } from '@react-native-firebase/auth';
 import { getFirestore, doc, collection, getDocs, writeBatch } from '@react-native-firebase/firestore';
-import { updateUserInDb, getUserProfile, updateUserBio, updateUserProfileImage, updateUserSocialLink } from '../services/userService';
+import { updateUserInDb, fetchUserProfile, updateUserBio, updateUserProfileImage, updateUserSocialLink } from '../services/userService';
 import { getActiveSpots, setPreferredSpots, toggleSpotSelection, MAX_PREFERRED_SPOTS } from '../services/map/meetupService';
 import type { MeetupSpot } from '../types';
 import { deleteMyListings } from '../services/feedService';
 import { ApiError } from '../services/apiClient';
+import { deleteAccountProblem } from '../services/accountHelpers';
 import { launchImageLibrary } from 'react-native-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 // import { CLOUDINARY_CLOUD_NAME, CLOUDINARY_UPLOAD_PRESET } from '@env';
@@ -92,8 +92,12 @@ const SettingScreen = ({ navigation }: any) => {
     setLoadFailed(false);
     // Spots load separately, so a slow spot list never leaves the profile fields empty.
     const spotsRequest = getActiveSpots().catch((): MeetupSpot[] | null => null);
-    const userData = await getUserProfile(user.uid);
-    if (!userData) {
+    let userData;
+    try {
+      // An account without a profile (sign-up was interrupted) starts a new one on save.
+      userData = (await fetchUserProfile(user.uid)) ?? { username: user.displayName ?? '' };
+    } catch (error) {
+      console.warn('Could not load the profile:', error);
       setLoadFailed(true);
       return;
     }
@@ -121,33 +125,15 @@ const SettingScreen = ({ navigation }: any) => {
     }
   };
 
-  const requestGalleryPermission = async () => {
-    if (Platform.OS === 'ios') return true;
-    if (Platform.OS === 'android') {
-      try {
-        const permission = Platform.Version >= 33 
-          ? PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES 
-          : PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE;
-        const granted = await PermissionsAndroid.request(permission);
-        return granted === PermissionsAndroid.RESULTS.GRANTED;
-      } catch { return false; }
-    }
-    return false;
-  };
-
-  const handlePickImage = async () => {
-    const hasPermission = await requestGalleryPermission();
-    if (!hasPermission) {
-      dialog.alert("Permission Denied", "Open settings to allow gallery access.", 
-        [{ text: "Cancel" }, { text: "Open Settings", onPress: () => Linking.openSettings() }]
-      );
-      return;
-    }
-
+  // The system photo picker hands over only the chosen photo, so no permission is needed.
+  const handlePickImage = () => {
     launchImageLibrary({ mediaType: 'photo', quality: 0.7 }, (response) => {
-      if (response.assets && response.assets[0].uri) {
-        setTempImage(response.assets[0].uri);
+      if (response.errorCode) {
+        dialog.alert("Could not open your photos", response.errorMessage || "Please try again.");
+        return;
       }
+      const uri = response.assets?.[0]?.uri;
+      if (uri) setTempImage(uri);
     });
   };
 
@@ -235,6 +221,7 @@ const SettingScreen = ({ navigation }: any) => {
     dialog.alert("Wait! 🥺", "This will delete your account permanently. Proceed?", [
       { text: "Cancel", style: "cancel" },
       { text: "Delete Everything", style: "destructive", onPress: async () => {
+        let partlyRemoved = false;
         try {
           // Firebase only allows deleting an account shortly after sign-in.
           // Check first so we never wipe data and then fail to delete the account.
@@ -250,13 +237,11 @@ const SettingScreen = ({ navigation }: any) => {
           // so they go first. If that fails, nothing has been deleted yet.
           try {
             await deleteMyListings();
+            partlyRemoved = true;
             await deleteMyChats();
           } catch (error) {
             // An app with no API address has no Feed to clean up.
-            if (!(error instanceof ApiError && error.code === 'not_configured')) {
-              dialog.alert("Could not delete account", "Your Feed posts and messages could not be removed, so your account was not deleted. Check your connection and try again.");
-              return;
-            }
+            if (!(error instanceof ApiError && error.code === 'not_configured')) throw error;
           }
 
           const db = getFirestore();
@@ -268,23 +253,45 @@ const SettingScreen = ({ navigation }: any) => {
             ...myBooks.docs.map(d => d.ref),
             ...myBooks.docs.map(d => doc(db, 'bookOwners', d.id, 'owners', user.uid)),
             ...wishlist.docs.map(d => d.ref),
+            doc(db, 'Users', user.uid, 'private', 'account'),
             doc(db, 'Users', user.uid),
           ];
           for (let i = 0; i < refs.length; i += 400) {
             const batch = writeBatch(db);
             refs.slice(i, i + 400).forEach(r => batch.delete(r));
             await batch.commit();
+            partlyRemoved = true;
           }
 
           await deleteMyBlockList(user.uid);
           await AsyncStorage.removeItem('user_profile_image');
           await deleteUser(user);
-        } catch { 
-          dialog.alert("Security Check", "Please log out and log back in before deleting."); 
+        } catch (error) {
+          console.warn('Could not delete the account:', error);
+          const problem = deleteAccountProblem(error, partlyRemoved);
+          dialog.alert(problem.title, problem.message);
         }
       }}
     ]);
   };
+
+  // Shown even when the profile can't load, so there is always a way to sign out.
+  const accountCard = (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>Account</Text>
+      <TouchableOpacity style={styles.accountRow} onPress={handleLogout}>
+        <LogOut color={colors.purple} size={20} />
+        <Text style={styles.accountText}>Log out</Text>
+        <ChevronRight color={colors.muted} size={18} />
+      </TouchableOpacity>
+      <View style={styles.divider} />
+      <TouchableOpacity style={styles.accountRow} onPress={handleDeleteAccount}>
+        <Trash2 color={colors.danger} size={20} />
+        <Text style={[styles.accountText, styles.dangerText]}>Delete account</Text>
+        <ChevronRight color={colors.muted} size={18} />
+      </TouchableOpacity>
+    </View>
+  );
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -300,6 +307,7 @@ const SettingScreen = ({ navigation }: any) => {
           ) : (
             <ActivityIndicator size="large" color={colors.primary} />
           )}
+          <View style={styles.pendingAccount}>{accountCard}</View>
         </View>
       ) : (
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
@@ -361,32 +369,11 @@ const SettingScreen = ({ navigation }: any) => {
                 );
               })
             )}
-            <Text style={styles.hint}>Missing a place? Suggest it and an admin will review it.</Text>
-            <AppButton
-              small
-              variant="secondary"
-              label="Suggest a place"
-              onPress={() => navigation.navigate('SuggestSpot')}
-              testID="suggest-place"
-            />
           </View>
 
           <AppButton label="Save changes" onPress={handleSave} loading={saving} />
 
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Account</Text>
-            <TouchableOpacity style={styles.accountRow} onPress={handleLogout}>
-              <LogOut color={colors.purple} size={20} />
-              <Text style={styles.accountText}>Log out</Text>
-              <ChevronRight color={colors.muted} size={18} />
-            </TouchableOpacity>
-            <View style={styles.divider} />
-            <TouchableOpacity style={styles.accountRow} onPress={handleDeleteAccount}>
-              <Trash2 color={colors.danger} size={20} />
-              <Text style={[styles.accountText, styles.dangerText]}>Delete account</Text>
-              <ChevronRight color={colors.muted} size={18} />
-            </TouchableOpacity>
-          </View>
+          {accountCard}
         </ScrollView>
       </KeyboardAvoidingView>
       )}
@@ -397,6 +384,7 @@ const SettingScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   pending: { alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingTop: 60 },
+  pendingAccount: { alignSelf: 'stretch', marginTop: 24 },
   container: { flex: 1, backgroundColor: colors.cream },
   content: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 130, gap: 16 },
   card: { backgroundColor: colors.white, borderRadius: 24, padding: 16, gap: 12, ...shadow },

@@ -12,7 +12,12 @@
       <h1>TaleTrade Admin</h1>
       <p class="muted">Sign in to manage reports and accounts.</p>
       <label>Email <input id="email" type="email" autocomplete="username" required></label>
-      <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+      <label>Password
+        <span class="password-wrap">
+          <input id="password" type="password" autocomplete="current-password" required>
+          <button type="button" id="toggle-password" class="password-toggle" aria-label="Show password" aria-pressed="false">Show</button>
+        </span>
+      </label>
       <p id="login-error" class="error" role="alert"></p>
       <button type="submit" class="primary">Sign in</button>
     </form>
@@ -26,7 +31,6 @@
         <a href="#/reports">Reports</a>
         <a href="#/users">Users</a>
         <a href="#/listings">Listings</a>
-        <a href="#/suggestions">Suggestions</a>
         <a href="#/blocks">Blocks</a>
         <a href="#/activity">Activity</a>
       </nav>

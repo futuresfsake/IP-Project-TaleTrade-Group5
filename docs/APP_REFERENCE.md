@@ -44,6 +44,16 @@ Firestore `listings/{ownerUid}_{bookId}` is written only by this API (Admin SDK)
 | `LISTEN` | `onAuthStateChanged()` | Subscribe to auth state changes (used in `App.tsx`) | No |
 | `LISTEN` | `onIdTokenChanged()` | Subscribe to user profile/token changes (used in `App.tsx`) | Yes |
 
+Every signed-in reader can read these profiles. Email and birthday are kept in the owner-only `Users/{uid}/private/account`.
+
+**Upgrading an existing project:** deploy the rules (`firebase deploy --only firestore:rules`), update the app and API, then move the old fields out of existing profiles. Run the script without `--apply` first to see how many are affected; run it again later if older app versions are still signing people up.
+
+```powershell
+$env:GOOGLE_APPLICATION_CREDENTIALS = 'C:\keys\serviceAccount.json'
+node scripts/movePrivateUserFields.js
+node scripts/movePrivateUserFields.js --apply
+```
+
 ### Firestore — Users Collection (`userService.ts`)
 
 Collection: `Users/{uid}`

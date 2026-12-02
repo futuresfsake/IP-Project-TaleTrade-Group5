@@ -1,19 +1,23 @@
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from '@react-native-firebase/auth';
-import { getFirestore, doc, setDoc, serverTimestamp } from '@react-native-firebase/firestore';
+import { getFirestore, doc, writeBatch, serverTimestamp } from '@react-native-firebase/firestore';
 
 export const registerUser = async (email: string, password: string, username: string, birthday: string) => {
   try {
     const userCredential = await createUserWithEmailAndPassword(getAuth(), email, password);
     const { uid } = userCredential.user;
 
-    await setDoc(doc(getFirestore(), 'Users', uid), {
+    const db = getFirestore();
+    const batch = writeBatch(db);
+    // Every signed-in reader can read this profile, so only public details go in it.
+    batch.set(doc(db, 'Users', uid), {
       username: username,
-      email: email,
-      birthday: birthday,
       bio: "Hello! I'm new here and ready to trade tales.",
       createdAt: serverTimestamp(),
       lastUpdated: serverTimestamp(),
     });
+    // Readable by the owner alone (see firestore.rules).
+    batch.set(doc(db, 'Users', uid, 'private', 'account'), { email: email, birthday: birthday });
+    await batch.commit();
 
     return userCredential.user;
   } catch (error: any) {

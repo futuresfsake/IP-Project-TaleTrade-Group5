@@ -3,9 +3,22 @@
 ## Unreleased — Release preparation
 
 - New app, round, themed and notification icons from the TaleTrade whale tail; cream start screen.
-- Release signing from `android/keystore.properties`; release builds require an `https://` API address.
+- Release signing from `~/.gradle/gradle.properties` (`MYAPP_UPLOAD_*`) or, if absent, `android/keystore.properties`; release builds require an `https://` API address.
 - Removed profile data from device logs, unused files and unused packages; `npm install` no longer needs `--legacy-peer-deps`.
 - README rewritten with set-up and deployment steps; reference moved to `docs/APP_REFERENCE.md`.
+
+## 2026-12-02 — Spot suggestions removed
+
+- Settings → Meetup preferences no longer has **Suggest a place**; readers pin a place on the map when they post a listing.
+- The API no longer has `/v1/spot-suggestions` or `/v1/me/spot-suggestions`, and the admin dashboard no longer has the **Suggestions** page or overview tile. Spots already approved stay. Deploy the updated API.
+
+## 2026-12-02 — Release audit fixes
+
+- The public profile accepts only the fields the app writes (username, bio, photo, social link, genres, meetup spots, dates). Email, birthday or any other field is refused. Publish the updated `firestore.rules`.
+- New script `scripts/moveLowercaseUsers.js` copies genres, My Books and the wishlist from the old `users/{uid}` into `Users/{uid}`. Run it once (dry run, then `--apply`) before the release. It never overwrites newer data and leaves the old data in place.
+- New readers no longer stay on the genre screen after picking genres.
+- The Feed no longer skips listings saved in the same millisecond. The page cursor is now an opaque string; the API still accepts the old number. Deploy the updated API.
+- Release APKs are signed with the upload key when its values are set in `~/.gradle/gradle.properties`.
 
 ## 2026-11-30 — Suggested meetup spots
 

@@ -1,5 +1,5 @@
 // Small shared building blocks for the Feed screens (buttons, chips, badges, segmented control...).
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -12,7 +12,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { Book, ChevronLeft } from 'lucide-react-native';
+import { Book, ChevronLeft, Eye, EyeOff } from 'lucide-react-native';
 import { colors, statusColors } from '../../theme/colors';
 import { initialsOf } from '../../services/feedHelpers';
 import type { ListingStatus } from '../../types';
@@ -241,6 +241,36 @@ export const Field = ({ label, style, ...input }: TextInputProps & { label: stri
   </View>
 );
 
+/** A password Field with an eye button that shows or hides what was typed. */
+export const PasswordField = ({ label, style, ...input }: Omit<TextInputProps, 'secureTextEntry'> & { label: string }) => {
+  const [visible, setVisible] = useState(false);
+  const Icon = visible ? EyeOff : Eye;
+  return (
+    <View style={styles.field}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <View>
+        <TextInput
+          accessibilityLabel={label}
+          placeholderTextColor={colors.muted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={[styles.fieldInput, styles.passwordInput, style]}
+          {...input}
+          secureTextEntry={!visible}
+        />
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+          onPress={() => setVisible(v => !v)}
+          hitSlop={8}
+          style={styles.passwordToggle}>
+          <Icon size={20} color={colors.muted} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+};
+
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
   headerTitles: { flex: 1 },
@@ -261,6 +291,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   field: { gap: 6 },
+  passwordInput: { paddingRight: 52 },
+  passwordToggle: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 52, alignItems: 'center', justifyContent: 'center' },
   fieldLabel: { fontSize: 13, fontWeight: '700', color: colors.ink },
   fieldInput: {
     minHeight: 52,

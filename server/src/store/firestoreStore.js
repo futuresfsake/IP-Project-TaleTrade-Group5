@@ -4,7 +4,7 @@
  * the mobile app already writes (Users, meetupSpots, bookOwners) and owns `listings`,
  * which only this API may write (see firestore.rules).
  */
-const { getFirestore } = require('firebase-admin/firestore');
+const { getFirestore, FieldPath } = require('firebase-admin/firestore');
 
 const createFirestoreStore = (db = getFirestore()) => {
   const listings = db.collection('listings');
@@ -88,9 +88,12 @@ const createFirestoreStore = (db = getFirestore()) => {
       return snap.exists ? withId(snap) : null;
     },
 
+    /** Newest first. `before` is { updatedAt, id }; the id breaks ties (id null: time only). */
     async listListingsRecent({ limit, before }) {
-      let q = listings.orderBy('updatedAt', 'desc');
-      if (before !== null && before !== undefined) q = q.startAfter(before);
+      let q = listings.orderBy('updatedAt', 'desc').orderBy(FieldPath.documentId(), 'desc');
+      if (before) {
+        q = before.id === null ? q.startAfter(before.updatedAt) : q.startAfter(before.updatedAt, before.id);
+      }
       const snap = await q.limit(limit).get();
       return snap.docs.map(withId);
     },
@@ -220,44 +223,10 @@ const createFirestoreStore = (db = getFirestore()) => {
       return snap.docs.map(withId);
     },
 
-    // ---- Suggested meetup places
-    async createSuggestion(suggestion) {
-      return (await db.collection('SpotSuggestions').add(suggestion)).id;
-    },
-
-    async getSuggestion(id) {
-      const snap = await db.collection('SpotSuggestions').doc(id).get();
-      return snap.exists ? withId(snap) : null;
-    },
-
-    async listSuggestions() {
-      const snap = await db.collection('SpotSuggestions').get();
-      return snap.docs.map(withId);
-    },
-
-    async listSuggestionsByUser(uid) {
-      const snap = await db.collection('SpotSuggestions').where('userId', '==', uid).get();
-      return snap.docs.map(withId);
-    },
-
-    async updateSuggestion(id, patch) {
-      await db.collection('SpotSuggestions').doc(id).update(patch);
-    },
-
+    // Spot suggestions are no longer taken; this only clears ones left from before.
     async deleteSuggestionsByUser(uid) {
       const snap = await db.collection('SpotSuggestions').where('userId', '==', uid).get();
       await Promise.all(snap.docs.map(d => d.ref.delete()));
-    },
-
-    /** False when a spot with this id already exists. */
-    async createSpot(id, data) {
-      try {
-        await db.collection('meetupSpots').doc(id).create(data);
-        return true;
-      } catch (error) {
-        if (error.code === 6) return false; // ALREADY_EXISTS
-        throw error;
-      }
     },
 
     async deleteListings(ids) {

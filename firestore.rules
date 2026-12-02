@@ -2,13 +2,26 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Public profile. Email and birthday belong in Users/{uid}/private, never here.
+    // Suspended readers can still delete their data, but not add or change it.
     match /Users/{userId} {
       allow read: if isSignedIn();
-      allow create, update, delete: if isUser(userId);
+      allow create: if isUser(userId) && notSuspended()
+        && request.resource.data.keys().hasOnly(profileKeys());
+      // Only changed keys are checked, so older profiles that still hold email or birthday
+      // (until scripts/movePrivateUserFields.js runs) can still be edited, but never gain them.
+      allow update: if isUser(userId) && notSuspended()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(profileKeys());
+      allow delete: if isUser(userId);
     }
 
-    match /Users/{userId}/{document=**} {
-      allow read, write: if isUser(userId);
+    // Everything under a user is owner-only unless a rule below opens it for reading.
+    // {subcollection} makes this start one level down: a bare {document=**} also matches
+    // Users/{userId} itself and would let any field through the profile rule above.
+    match /Users/{userId}/{subcollection}/{document=**} {
+      allow read: if isUser(userId);
+      allow create, update: if isUser(userId) && notSuspended();
+      allow delete: if isUser(userId);
     }
 
     // Owned books are public (bookOwners is already readable); writes stay owner-only above.
@@ -25,13 +38,14 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create: if isUser(ownerId)
         && notSuspended()
-        && request.resource.data.userId == request.auth.uid
-        && validSpotIds();
+        && request.resource.data.keys().hasOnly(ownerKeys())
+        && validOwnerEntry(bookId);
       allow delete: if isUser(ownerId);
       // Updates are needed to sync spotIds when the owner changes meetup spots.
       allow update: if isUser(ownerId)
-        && request.resource.data.userId == request.auth.uid
-        && validSpotIds();
+        && notSuspended()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(ownerKeys())
+        && validOwnerEntry(bookId);
     }
 
     // Collection-group reads on `owners` (e.g. books available at a meetup spot).
@@ -158,6 +172,35 @@ service cloud.firestore {
       return !('spotIds' in request.resource.data)
         || (request.resource.data.spotIds is list
             && request.resource.data.spotIds.size() <= 3);
+    }
+
+    // The public profile fields the app writes (authService, userService, genreService, meetupService).
+    function profileKeys() {
+      return ['username', 'bio', 'photoURL', 'socialLink', 'genres', 'preferredSpots', 'createdAt', 'lastUpdated'];
+    }
+
+    function ownerKeys() {
+      return ['userId', 'bookId', 'title', 'author', 'thumbnail', 'spotIds', 'addedAt'];
+    }
+
+    // The book fields are optional (legacy docs) but, when present, must be plausible.
+    function validOwnerEntry(bookId) {
+      let data = request.resource.data;
+      return data.userId == request.auth.uid
+        && validSpotIds()
+        && data.get('bookId', bookId) == bookId
+        && shortText(data.get('title', ''), 1000)
+        && shortText(data.get('author', ''), 2000)
+        && validThumbnail(data.get('thumbnail', null));
+    }
+
+    function shortText(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    // A web address, or nothing.
+    function validThumbnail(url) {
+      return url == null || (shortText(url, 2048) && url.matches('(https?://.*)?'));
     }
 
     function isSignedIn() {

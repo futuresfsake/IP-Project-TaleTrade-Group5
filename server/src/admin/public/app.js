@@ -61,16 +61,17 @@
   const statusOf = person =>
     person.deleted ? 'deleted' : person.suspended ? 'suspended' : person.inactive ? 'inactive' : 'active';
   const nameOf = person => (person ? person.username || person.email || person.id : 'Unknown');
-  const userLink = person =>
+  /** A name linking to the user's page, with a status badge unless the status is shown next to it. */
+  const userLink = (person, { badges = true } = {}) =>
     person
       ? el(
           'span',
           {},
           el('a', { href: `#/users/${encodeURIComponent(person.id)}` }, nameOf(person)),
-          person.deleted ? ' ' : null,
-          person.deleted ? badge('deleted') : null,
-          person.suspended || person.inactive ? ' ' : null,
-          person.suspended || person.inactive ? badge(statusOf(person)) : null,
+          badges && person.deleted ? ' ' : null,
+          badges && person.deleted ? badge('deleted') : null,
+          badges && (person.suspended || person.inactive) ? ' ' : null,
+          badges && (person.suspended || person.inactive) ? badge(statusOf(person)) : null,
         )
       : 'Unknown';
 
@@ -178,7 +179,7 @@
         'dl',
         {},
         [
-          ['Name', userLink(person)],
+          ['Name', userLink(person, { badges: false })],
           ['Email', person.email || '—'],
           ['User ID', person.id],
           ['Joined', when(person.createdAt)],
@@ -269,7 +270,6 @@
           'div',
           { class: 'stats' },
           stat(data.reports.open, 'Open reports', '#/reports'),
-          stat(data.pendingSuggestions, 'Spot suggestions to review', '#/suggestions'),
           stat(data.suspended, 'Suspended accounts', '#/users'),
           stat(data.users, 'Users', '#/users'),
           stat(data.inactive, 'Inactive accounts', '#/users?status=inactive'),
@@ -277,12 +277,31 @@
           stat(data.chats, 'Conversations', '#/activity'),
           stat(data.blocks, 'Blocks between users', '#/blocks'),
         ),
-        card(
-          'Needs attention',
+        // Red when something is waiting, so it cannot be missed.
+        el(
+          'section',
+          { class: data.reports.open ? 'card attention' : 'card' },
+          el('h2', {}, data.reports.open ? `Needs attention (${data.reports.open})` : 'Needs attention'),
           data.reports.open
-            ? el('p', {}, `The oldest open report was filed ${when(data.oldestOpenReportAt)}.`)
+            ? el(
+                'p',
+                {},
+                `The oldest open report was filed ${when(data.oldestOpenReportAt)}. `,
+                data.oldestOpenReportId
+                  ? el('a', { href: `#/reports/${encodeURIComponent(data.oldestOpenReportId)}` }, 'Review it')
+                  : null,
+              )
             : muted('No open reports.'),
-          reasons.length ? table(['Reason', 'Open'], reasons.map(([r, n]) => [REASONS[r] || r, String(n)]), '') : null,
+          reasons.length
+            ? table(
+                ['Reason', 'Open', ''],
+                reasons.map(([r, n]) => {
+                  const href = `#/reports?status=open&reason=${encodeURIComponent(r)}`;
+                  return [el('a', { href }, REASONS[r] || r), el('a', { href }, String(n)), el('a', { href }, 'Review →')];
+                }),
+                '',
+              )
+            : null,
         ),
       ];
     },
@@ -290,7 +309,9 @@
     async reports(id, query) {
       if (id) return reportDetail(id);
       const status = query.get('status') || 'open';
-      const { items } = await api(`/reports?status=${encodeURIComponent(status)}`);
+      const reason = REASONS[query.get('reason')] ? query.get('reason') : null;
+      const all = (await api(`/reports?status=${encodeURIComponent(status)}`)).items;
+      const items = reason ? all.filter(r => r.reason === reason) : all;
       const filter = el(
         'div',
         { class: 'row' },
@@ -303,7 +324,15 @@
           }, s[0].toUpperCase() + s.slice(1)),
         ),
       );
-      return [el('h1', {}, 'Reports'), filter, card(null, reportTable(items, `No ${status === 'all' ? '' : status} reports.`))];
+      const label = reason ? ` for ${REASONS[reason].toLowerCase()}` : '';
+      return [
+        el('h1', {}, 'Reports'),
+        filter,
+        reason
+          ? el('p', {}, `Showing only ${REASONS[reason].toLowerCase()} reports. `, el('a', { href: `#/reports?status=${status}` }, 'Show all reasons'))
+          : null,
+        card(null, reportTable(items, `No ${status === 'all' ? '' : status} reports${label}.`)),
+      ];
     },
 
     async users(id, query) {
@@ -319,7 +348,7 @@
           table(
             ['User', 'Email', 'Open reports', 'All reports', 'Blocked by', 'Last active', 'Account'],
             rows.map(u => [
-              userLink(u),
+              userLink(u, { badges: false }),
               u.email || '—',
               String(u.openReportCount),
               String(u.reportCount),
@@ -360,44 +389,6 @@
     async listings() {
       const { items } = await api('/listings');
       return [el('h1', {}, `Listings (${items.length})`), card(null, listingTable(items, true))];
-    },
-
-    async suggestions(id, query) {
-      if (id) return suggestionDetail(id);
-      const status = query.get('status') || 'pending';
-      const { items } = await api(`/suggestions?status=${encodeURIComponent(status)}`);
-      const filter = el(
-        'div',
-        { class: 'row' },
-        ['pending', 'approved', 'declined', 'all'].map(s =>
-          el('button', {
-            type: 'button',
-            class: s === status ? 'primary' : '',
-            'aria-pressed': String(s === status),
-            onclick: () => (location.hash = `#/suggestions?status=${s}`),
-          }, s[0].toUpperCase() + s.slice(1)),
-        ),
-      );
-      return [
-        el('h1', {}, 'Meetup spot suggestions'),
-        filter,
-        card(
-          null,
-          table(
-            ['Sent', 'Place', 'Type', 'City', 'Suggested by', 'Status', ''],
-            items.map(s => [
-              when(s.createdAt),
-              s.name,
-              s.type,
-              s.city,
-              userLink(s.suggestedBy),
-              badge(s.status),
-              el('a', { href: `#/suggestions/${encodeURIComponent(s.id)}` }, 'Review'),
-            ]),
-            `No ${status === 'all' ? '' : status} suggestions.`,
-          ),
-        ),
-      ];
     },
 
     async blocks() {
@@ -516,92 +507,6 @@
     ];
   };
 
-  const suggestionDetail = async id => {
-    const { suggestion: s, nearby } = await api(`/suggestions/${encodeURIComponent(id)}`);
-    const path = `/suggestions/${encodeURIComponent(id)}`;
-    const pending = s.status === 'pending';
-
-    const inputs = {};
-    const field = (key, label, attrs = {}) => {
-      inputs[key] = el('input', { value: s[key] === undefined ? '' : String(s[key]), disabled: !pending, ...attrs });
-      return el('label', {}, label, inputs[key]);
-    };
-    const type = el(
-      'select',
-      { disabled: !pending },
-      SPOT_TYPES.map(t => el('option', { value: t, selected: t === s.type }, t)),
-    );
-    const form = el(
-      'div',
-      {},
-      field('name', 'Name', { maxlength: '60' }),
-      el('label', {}, 'Type', type),
-      field('city', 'City', { maxlength: '60' }),
-      field('address', 'Address', { maxlength: '120' }),
-      field('openHours', 'Opening hours', { maxlength: '80' }),
-      pending ? field('safetyNote', 'Safety note (optional, shown to readers)', { maxlength: '280' }) : null,
-      el('div', { class: 'grid' }, field('lat', 'Latitude', { inputmode: 'decimal' }), field('lng', 'Longitude', { inputmode: 'decimal' })),
-    );
-    // What the admin sees in the boxes is what gets added.
-    const place = () => ({
-      ...Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value])),
-      type: type.value,
-      lat: Number(inputs.lat.value || NaN),
-      lng: Number(inputs.lng.value || NaN),
-    });
-
-    const decision = pending
-      ? el(
-          'div',
-          { class: 'row' },
-          el('button', {
-            type: 'button',
-            class: 'primary',
-            onclick: () => act({
-              title: `Approve “${inputs.name.value}”?`,
-              body: 'It becomes a meetup spot that every reader can choose. The reader who suggested it sees your reason.',
-              confirm: 'Approve spot',
-              path: `${path}/approve`,
-              data: { place: place() },
-            }),
-          }, 'Approve'),
-          el('button', {
-            type: 'button',
-            class: 'danger',
-            onclick: () => act({
-              title: `Decline “${s.name}”?`,
-              body: 'Nothing is added. The reader who suggested it sees your reason.',
-              confirm: 'Decline suggestion',
-              danger: true,
-              path: `${path}/decline`,
-            }),
-          }, 'Decline'),
-        )
-      : el('p', {}, `${when(s.review && s.review.at)} — ${(s.review && s.review.note) || ''}`);
-
-    const map = `https://www.openstreetmap.org/?mlat=${encodeURIComponent(s.lat)}&mlon=${encodeURIComponent(s.lng)}#map=18/${encodeURIComponent(s.lat)}/${encodeURIComponent(s.lng)}`;
-
-    return [
-      el('p', {}, el('a', { href: '#/suggestions' }, '← All suggestions')),
-      el('h1', {}, s.name),
-      card(
-        'The suggestion',
-        el('p', {}, badge(s.status), ` Sent ${when(s.createdAt)} by `, userLink(s.suggestedBy)),
-        s.note ? el('p', { class: 'quote' }, s.note) : muted('No reason given.'),
-        el('p', {}, el('a', { href: map, target: '_blank', rel: 'noopener noreferrer' }, 'Check the location on OpenStreetMap')),
-      ),
-      card(
-        'Spots within 200 m',
-        table(
-          ['Name', 'City', 'Distance'],
-          nearby.map(n => [n.name, n.city || '—', `${Math.round(n.distanceKm * 1000)} m`]),
-          'None. This does not look like a duplicate.',
-        ),
-      ),
-      card('Details', pending ? muted('Correct anything before approving. Check that it is a safe, public place.') : null, form, decision),
-    ];
-  };
-
   const userDetail = async id => {
     const data = await api(`/users/${encodeURIComponent(id)}`);
     const blockTable = (rows, empty) => table(['User', 'Since'], rows.map(b => [userLink(b.person), when(b.at)]), empty);
@@ -663,6 +568,15 @@
     render();
   };
 
+  const setPasswordVisible = visible => {
+    const toggle = $('toggle-password');
+    $('password').type = visible ? 'text' : 'password';
+    toggle.textContent = visible ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+    toggle.setAttribute('aria-pressed', String(visible));
+  };
+  $('toggle-password').addEventListener('click', () => setPasswordVisible($('password').type === 'password'));
+
   $('login-form').addEventListener('submit', async event => {
     event.preventDefault();
     const button = event.target.querySelector('button');
@@ -671,6 +585,7 @@
     try {
       await signIn($('email').value.trim(), $('password').value);
       $('password').value = '';
+      setPasswordVisible(false);
       await showApp();
     } catch (error) {
       showLogin(error.message);

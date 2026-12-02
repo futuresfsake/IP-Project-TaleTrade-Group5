@@ -1,7 +1,7 @@
 /* eslint-env jest */
 jest.mock('@react-native-firebase/app', () => ({}));
 jest.mock('@react-native-firebase/auth', () => ({
-  getAuth: jest.fn(() => ({ currentUser: null })),
+  getAuth: jest.fn(() => ({ currentUser: null, onUserChanged: jest.fn(() => jest.fn()) })),
   getIdToken: jest.fn(() => Promise.resolve('test-token')),
   // Report "signed out" so the Auth stack renders.
   onAuthStateChanged: jest.fn((_auth, cb) => {
@@ -20,6 +20,7 @@ jest.mock('@react-native-firebase/firestore', () => ({
   getFirestore: jest.fn(),
   doc: jest.fn(),
   collection: jest.fn(),
+  collectionGroup: jest.fn(),
   getDoc: jest.fn(),
   getDocs: jest.fn(),
   setDoc: jest.fn(),
