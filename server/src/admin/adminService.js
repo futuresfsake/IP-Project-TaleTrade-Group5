@@ -9,15 +9,10 @@
  */
 const { badRequest, notFound, conflict } = require('../errors');
 const { INACTIVE_AFTER_DAYS, lastActiveAt, isInactive } = require('../inactivity');
-const { parsePlace, text } = require('../suggestions');
-const { haversineKm } = require('../geo');
 
 const REPORT_STATUSES = ['open', 'actioned', 'dismissed'];
 const MESSAGE_LIMIT = 100;
 const MAX_NOTE = 500;
-/** Existing spots this close are shown beside a suggestion, to catch duplicates. */
-const NEARBY_KM = 0.2;
-const SUGGESTION_STATUSES = ['pending', 'approved', 'declined'];
 const ID = /^[A-Za-z0-9_-]{1,200}$/;
 // A reader id that is safe to use in a document path. Reports carry ids written by clients.
 const UID = /^[A-Za-z0-9-]{1,128}$/;
@@ -37,15 +32,6 @@ const requireNote = body => {
 
 const statusOf = report => report.status || 'open';
 const newest = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
-
-/** "Ayala Center Cebu" -> "ayala-center-cebu", matching the seed script's ids. */
-const slugify = name =>
-  name
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'spot';
 
 const createAdminService = ({ store, accounts, now = Date.now }) => {
   const log = (admin, action, targetId, note = '', details = {}) =>
@@ -97,13 +83,6 @@ const createAdminService = ({ store, accounts, now = Date.now }) => {
     await log(admin, 'suspend_user', uid, note, { hiddenListings: visible.length, ...details });
   };
 
-  const getPendingSuggestion = async id => {
-    const suggestion = await store.getSuggestion(requireId(id, 'suggestion id'));
-    if (!suggestion) throw notFound('suggestion_not_found', 'No such suggestion.');
-    if (suggestion.status !== 'pending') throw conflict('suggestion_closed', 'This suggestion was already reviewed.');
-    return suggestion;
-  };
-
   const getReportOrThrow = async id => {
     const report = await store.getReport(requireId(id, 'report id'));
     if (!report) throw notFound('report_not_found', 'No such report.');
@@ -112,14 +91,13 @@ const createAdminService = ({ store, accounts, now = Date.now }) => {
 
   return {
     async overview() {
-      const [users, reports, listings, blocks, suspended, chats, suggestions] = await Promise.all([
+      const [users, reports, listings, blocks, suspended, chats] = await Promise.all([
         accounts.list(),
         store.listReports(),
         store.listAllListings(),
         store.listBlocks(),
         store.listSuspended(),
         store.countChats(),
-        store.listSuggestions(),
       ]);
       const open = reports.filter(r => statusOf(r) === 'open');
       const reasons = Object.fromEntries(countBy(open, 'reason'));
@@ -133,7 +111,6 @@ const createAdminService = ({ store, accounts, now = Date.now }) => {
         listings: listings.length,
         chats,
         blocks: blocks.length,
-        pendingSuggestions: suggestions.filter(s => s.status === 'pending').length,
       };
     },
 
@@ -308,57 +285,6 @@ const createAdminService = ({ store, accounts, now = Date.now }) => {
       await store.deleteListings([id]);
       await log(admin, 'remove_listing', listing.ownerId, note, { listingId: id, title: listing.title });
       return { id, removed: true };
-    },
-
-    async suggestions({ status = 'pending' } = {}) {
-      if (status !== 'all' && !SUGGESTION_STATUSES.includes(status)) throw badRequest('Unknown suggestion status.');
-      const rows = (await store.listSuggestions()).filter(s => status === 'all' || s.status === status).sort(newest);
-      const names = await people(rows.map(s => s.userId));
-      return { items: rows.map(s => ({ ...s, suggestedBy: names[s.userId] })) };
-    },
-
-    async suggestion(id) {
-      const suggestion = await store.getSuggestion(requireId(id, 'suggestion id'));
-      if (!suggestion) throw notFound('suggestion_not_found', 'No such suggestion.');
-      const [spots, names] = await Promise.all([store.getSpots(), people([suggestion.userId])]);
-      const nearby = spots
-        // Once approved, the new spot is not its own duplicate.
-        .filter(s => s.id !== suggestion.spotId)
-        .map(s => ({ id: s.id, name: s.name, city: s.city, distanceKm: haversineKm(suggestion, s) }))
-        .filter(s => s.distanceKm <= NEARBY_KM)
-        .sort((a, b) => a.distanceKm - b.distanceKm);
-      return { suggestion: { ...suggestion, suggestedBy: names[suggestion.userId] }, nearby };
-    },
-
-    /** Adds the place to the meetup spots, with any corrections the admin made. */
-    async approveSuggestion(admin, id, body) {
-      const note = requireNote(body);
-      const place = parsePlace(body.place);
-      const safetyNote = text(body.place && body.place.safetyNote, 'safetyNote');
-      const suggestion = await getPendingSuggestion(id);
-
-      const spot = { ...place, active: true, ...(safetyNote ? { safetyNote } : {}) };
-      const base = slugify(place.name);
-      let spotId = null;
-      for (const candidate of [base, `${base}-${slugify(place.city)}`, `${base}-${slugify(id)}`]) {
-        if (await store.createSpot(candidate, spot)) {
-          spotId = candidate;
-          break;
-        }
-      }
-      if (!spotId) throw conflict('spot_exists', 'A spot with this name already exists. Rename it and try again.');
-
-      await store.updateSuggestion(id, { status: 'approved', spotId, review: { note, by: admin, at: now() } });
-      await log(admin, 'approve_spot', suggestion.userId, note, { suggestionId: id, spotId, name: place.name });
-      return { id, status: 'approved', spotId };
-    },
-
-    async declineSuggestion(admin, id, body) {
-      const note = requireNote(body);
-      const suggestion = await getPendingSuggestion(id);
-      await store.updateSuggestion(id, { status: 'declined', review: { note, by: admin, at: now() } });
-      await log(admin, 'decline_spot', suggestion.userId, note, { suggestionId: id, name: suggestion.name });
-      return { id, status: 'declined' };
     },
 
     /** Who blocks whom, plus the readers blocked by the most people. Blocks belong to readers: view only. */

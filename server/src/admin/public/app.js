@@ -269,7 +269,6 @@
           'div',
           { class: 'stats' },
           stat(data.reports.open, 'Open reports', '#/reports'),
-          stat(data.pendingSuggestions, 'Spot suggestions to review', '#/suggestions'),
           stat(data.suspended, 'Suspended accounts', '#/users'),
           stat(data.users, 'Users', '#/users'),
           stat(data.inactive, 'Inactive accounts', '#/users?status=inactive'),
@@ -360,44 +359,6 @@
     async listings() {
       const { items } = await api('/listings');
       return [el('h1', {}, `Listings (${items.length})`), card(null, listingTable(items, true))];
-    },
-
-    async suggestions(id, query) {
-      if (id) return suggestionDetail(id);
-      const status = query.get('status') || 'pending';
-      const { items } = await api(`/suggestions?status=${encodeURIComponent(status)}`);
-      const filter = el(
-        'div',
-        { class: 'row' },
-        ['pending', 'approved', 'declined', 'all'].map(s =>
-          el('button', {
-            type: 'button',
-            class: s === status ? 'primary' : '',
-            'aria-pressed': String(s === status),
-            onclick: () => (location.hash = `#/suggestions?status=${s}`),
-          }, s[0].toUpperCase() + s.slice(1)),
-        ),
-      );
-      return [
-        el('h1', {}, 'Meetup spot suggestions'),
-        filter,
-        card(
-          null,
-          table(
-            ['Sent', 'Place', 'Type', 'City', 'Suggested by', 'Status', ''],
-            items.map(s => [
-              when(s.createdAt),
-              s.name,
-              s.type,
-              s.city,
-              userLink(s.suggestedBy),
-              badge(s.status),
-              el('a', { href: `#/suggestions/${encodeURIComponent(s.id)}` }, 'Review'),
-            ]),
-            `No ${status === 'all' ? '' : status} suggestions.`,
-          ),
-        ),
-      ];
     },
 
     async blocks() {
@@ -513,92 +474,6 @@
       card('Reports this user has filed', reportTable(history.reportsMadeByReported, 'None.')),
       card('Their listings', listingTable(data.listings, false)),
       card('Earlier admin actions on this user', actionTable(history.actions, false)),
-    ];
-  };
-
-  const suggestionDetail = async id => {
-    const { suggestion: s, nearby } = await api(`/suggestions/${encodeURIComponent(id)}`);
-    const path = `/suggestions/${encodeURIComponent(id)}`;
-    const pending = s.status === 'pending';
-
-    const inputs = {};
-    const field = (key, label, attrs = {}) => {
-      inputs[key] = el('input', { value: s[key] === undefined ? '' : String(s[key]), disabled: !pending, ...attrs });
-      return el('label', {}, label, inputs[key]);
-    };
-    const type = el(
-      'select',
-      { disabled: !pending },
-      SPOT_TYPES.map(t => el('option', { value: t, selected: t === s.type }, t)),
-    );
-    const form = el(
-      'div',
-      {},
-      field('name', 'Name', { maxlength: '60' }),
-      el('label', {}, 'Type', type),
-      field('city', 'City', { maxlength: '60' }),
-      field('address', 'Address', { maxlength: '120' }),
-      field('openHours', 'Opening hours', { maxlength: '80' }),
-      pending ? field('safetyNote', 'Safety note (optional, shown to readers)', { maxlength: '280' }) : null,
-      el('div', { class: 'grid' }, field('lat', 'Latitude', { inputmode: 'decimal' }), field('lng', 'Longitude', { inputmode: 'decimal' })),
-    );
-    // What the admin sees in the boxes is what gets added.
-    const place = () => ({
-      ...Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value])),
-      type: type.value,
-      lat: Number(inputs.lat.value || NaN),
-      lng: Number(inputs.lng.value || NaN),
-    });
-
-    const decision = pending
-      ? el(
-          'div',
-          { class: 'row' },
-          el('button', {
-            type: 'button',
-            class: 'primary',
-            onclick: () => act({
-              title: `Approve “${inputs.name.value}”?`,
-              body: 'It becomes a meetup spot that every reader can choose. The reader who suggested it sees your reason.',
-              confirm: 'Approve spot',
-              path: `${path}/approve`,
-              data: { place: place() },
-            }),
-          }, 'Approve'),
-          el('button', {
-            type: 'button',
-            class: 'danger',
-            onclick: () => act({
-              title: `Decline “${s.name}”?`,
-              body: 'Nothing is added. The reader who suggested it sees your reason.',
-              confirm: 'Decline suggestion',
-              danger: true,
-              path: `${path}/decline`,
-            }),
-          }, 'Decline'),
-        )
-      : el('p', {}, `${when(s.review && s.review.at)} — ${(s.review && s.review.note) || ''}`);
-
-    const map = `https://www.openstreetmap.org/?mlat=${encodeURIComponent(s.lat)}&mlon=${encodeURIComponent(s.lng)}#map=18/${encodeURIComponent(s.lat)}/${encodeURIComponent(s.lng)}`;
-
-    return [
-      el('p', {}, el('a', { href: '#/suggestions' }, '← All suggestions')),
-      el('h1', {}, s.name),
-      card(
-        'The suggestion',
-        el('p', {}, badge(s.status), ` Sent ${when(s.createdAt)} by `, userLink(s.suggestedBy)),
-        s.note ? el('p', { class: 'quote' }, s.note) : muted('No reason given.'),
-        el('p', {}, el('a', { href: map, target: '_blank', rel: 'noopener noreferrer' }, 'Check the location on OpenStreetMap')),
-      ),
-      card(
-        'Spots within 200 m',
-        table(
-          ['Name', 'City', 'Distance'],
-          nearby.map(n => [n.name, n.city || '—', `${Math.round(n.distanceKm * 1000)} m`]),
-          'None. This does not look like a duplicate.',
-        ),
-      ),
-      card('Details', pending ? muted('Correct anything before approving. Check that it is a safe, public place.') : null, form, decision),
     ];
   };
 

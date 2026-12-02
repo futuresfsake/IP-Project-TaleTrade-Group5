@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-02 — Spot suggestions removed
+
+- Settings → Meetup preferences no longer has **Suggest a place**; readers pin a place on the map when they post a listing.
+- The API no longer has `/v1/spot-suggestions` or `/v1/me/spot-suggestions`, and the admin dashboard no longer has the **Suggestions** page or overview tile. Spots already approved stay. Deploy the updated API.
+
 ## 2026-12-02 — Release audit fixes
 
 - The public profile accepts only the fields the app writes (username, bio, photo, social link, genres, meetup spots, dates). Email, birthday or any other field is refused. Publish the updated `firestore.rules`.

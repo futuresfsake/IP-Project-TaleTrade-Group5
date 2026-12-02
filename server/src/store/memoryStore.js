@@ -11,8 +11,6 @@ const createMemoryStore = ({ spots = [], users = {}, myBooks = {}, wishlists = {
   const suspended = {};
   const adminActions = [];
   const spotList = [...spots];
-  const suggestionMap = new Map();
-  let suggestionCount = 0;
 
   return {
     async getSpots() {
@@ -154,34 +152,7 @@ const createMemoryStore = ({ spots = [], users = {}, myBooks = {}, wishlists = {
     async listAdminActions(limit) {
       return [...adminActions].reverse().slice(0, limit);
     },
-    async createSuggestion(suggestion) {
-      suggestionCount += 1;
-      const id = `suggestion${suggestionCount}`;
-      suggestionMap.set(id, { id, ...suggestion });
-      return id;
-    },
-    async getSuggestion(id) {
-      const s = suggestionMap.get(id);
-      return s ? { ...s } : null;
-    },
-    async listSuggestions() {
-      return [...suggestionMap.values()].map(s => ({ ...s }));
-    },
-    async listSuggestionsByUser(uid) {
-      return [...suggestionMap.values()].filter(s => s.userId === uid).map(s => ({ ...s }));
-    },
-    async updateSuggestion(id, patch) {
-      const current = suggestionMap.get(id);
-      if (current) suggestionMap.set(id, { ...current, ...patch });
-    },
-    async deleteSuggestionsByUser(uid) {
-      [...suggestionMap.values()].filter(s => s.userId === uid).forEach(s => suggestionMap.delete(s.id));
-    },
-    async createSpot(id, data) {
-      if (spotList.some(s => s.id === id)) return false;
-      spotList.push({ id, ...data });
-      return true;
-    },
+    async deleteSuggestionsByUser() {},
     // Test helpers.
     _chatIds: () => Object.keys(chats),
     _listings: () => [...listingMap.values()],

@@ -174,19 +174,9 @@ Endpoints are under `/v1/admin`. `POST /login` (`email`, `password`) returns a s
 | `GET` | `/me`, `/overview`, `/reports?status`, `/reports/:id`, `/users`, `/users/:id`, `/listings`, `/blocks`, `/activity` |
 | `POST` | `/reports/:id/resolve` (`outcome`: `actioned` or `dismissed`, optional `suspend`), `/reports/:id/reopen`, `/users/:id/suspend`, `/users/:id/unsuspend`, `/listings/:id/remove` |
 
-## Suggested meetup spots
+## Suggested meetup spots (removed)
 
-Readers suggest places from Settings in the app; an admin reviews them on the dashboard's **Suggestions** page, can correct the details, then approves or declines with a reason the reader sees. Approving adds an active `meetupSpots` document. The app lists it at once; this API's spot cache catches up within a minute.
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/v1/spot-suggestions` | `name` (3–60), `type`, `lat`, `lng`, `city`, optional `address`, `openHours`, `note`. `201`; `409` `spot_exists`, `suggestion_exists`, or `too_many_suggestions` (5 pending). |
-| `GET` | `/v1/me/spot-suggestions` | The caller's suggestions with status and the review note. |
-| `GET` | `/v1/admin/suggestions?status`, `/v1/admin/suggestions/:id` | Review queue; one suggestion with existing spots within 200 m. |
-| `POST` | `/v1/admin/suggestions/:id/approve` | `note` and `place` (the corrected details, optional `safetyNote`). |
-| `POST` | `/v1/admin/suggestions/:id/decline` | `note`. |
-
-Suggestions are stored in `SpotSuggestions`, which only this API can access, so no rules change is needed. Deleting an account removes its suggestions; approved spots stay.
+Readers can no longer suggest meetup places, and the dashboard has no **Suggestions** page. Readers pin a place on the map when they post a listing instead. Existing `SpotSuggestions` documents are left in place; deleting an account still removes the reader's. Spots that were already approved stay.
 
 ## Data
 
