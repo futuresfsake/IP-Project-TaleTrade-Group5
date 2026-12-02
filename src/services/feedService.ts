@@ -22,7 +22,7 @@ export interface FeedParams {
   filter?: FeedFilter;
   coords?: Coords | null;
   radiusKm?: number;
-  cursor?: number | null;
+  cursor?: string | null;
   limit?: number;
 }
 

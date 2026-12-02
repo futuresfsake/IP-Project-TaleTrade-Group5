@@ -141,10 +141,24 @@ const parseFeedQuery = query => {
     coords,
     radiusKm: query.radiusKm === undefined ? 10 : parseNumber(query.radiusKm, 'radiusKm', 1, 50),
     limit: query.limit === undefined ? 20 : Math.floor(parseNumber(query.limit, 'limit', 1, 50)),
-    cursor:
-      query.cursor === undefined ? null : parseNumber(query.cursor, 'cursor', 0, Number.MAX_SAFE_INTEGER),
+    cursor: query.cursor === undefined ? null : parseFeedCursor(query.cursor),
   };
 };
+
+/**
+ * Feed cursor "<updatedAt>_<listingId>". The id breaks ties between listings saved in the same
+ * millisecond. A bare number (older app versions) is still accepted and pages by time only.
+ */
+const parseFeedCursor = raw => {
+  const match = typeof raw === 'string' ? /^(\d{1,16})(?:_(.{1,300}))?$/.exec(raw) : null;
+  const updatedAt = match ? Number(match[1]) : NaN;
+  if (!match || updatedAt > Number.MAX_SAFE_INTEGER) {
+    throw badRequest('cursor must be the nextCursor value from a previous page.');
+  }
+  return { updatedAt, id: match[2] ?? null };
+};
+
+const formatFeedCursor = listing => `${listing.updatedAt}_${listing.id}`;
 
 module.exports = {
   STATUSES,
@@ -157,5 +171,7 @@ module.exports = {
   validateUpdateListing,
   parseCoords,
   parseFeedQuery,
+  parseFeedCursor,
+  formatFeedCursor,
   bookIdOf,
 };

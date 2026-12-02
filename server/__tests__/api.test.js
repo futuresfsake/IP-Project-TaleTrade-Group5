@@ -272,6 +272,27 @@ describe('feed', () => {
     expect(seen).toEqual(['bu5', 'bu4', 'bu3', 'bu2', 'bu1']);
   });
 
+  it('does not skip listings saved in the same millisecond', async () => {
+    const owners = ['u1', 'u2', 'u3'];
+    const myBooks = Object.fromEntries(owners.map(u => [u, [book('b' + u, 'Book ' + u)]]));
+    const listings = owners.map(u => ({
+      id: `${u}_b${u}`, ownerId: u, bookId: 'b' + u, title: 'Book ' + u, author: 'A', thumbnail: null,
+      status: 'available', condition: 'good', exchange: ['trade'], spotIds: ['ayala'], availableTimes: '', note: '', createdAt: 100, updatedAt: 100,
+    }));
+    const { call } = await setup({ store: { myBooks, listings } });
+
+    const seen = [];
+    let cursor = null;
+    for (let page = 0; page < 5; page += 1) {
+      const res = await call('GET', `/v1/feed?limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+      expect(res.status).toBe(200);
+      seen.push(...res.json.items.map(i => i.book.id));
+      cursor = res.json.nextCursor;
+      if (!cursor) break;
+    }
+    expect(seen.sort()).toEqual(['bu1', 'bu2', 'bu3']);
+  });
+
   it('drops listings whose book left the owner library and cleans them up', async () => {
     const ctx = await setup();
     await seed(ctx);
@@ -477,6 +498,11 @@ describe('helpers', () => {
     expect(haversineKm({ lat: 10.3187, lng: 123.9053 }, { lat: 10.3115, lng: 123.9181 })).toBeGreaterThan(1);
     expect(parseFeedQuery({})).toMatchObject({ filter: 'all', limit: 20, radiusKm: 10, coords: null, cursor: null });
     expect(() => parseFeedQuery({ limit: '0' })).toThrow();
+    expect(parseFeedQuery({ cursor: '100_u1_bu1' }).cursor).toEqual({ updatedAt: 100, id: 'u1_bu1' });
+    expect(parseFeedQuery({ cursor: '100' }).cursor).toEqual({ updatedAt: 100, id: null });
+    expect(() => parseFeedQuery({ cursor: 'abc' })).toThrow();
+    expect(() => parseFeedQuery({ cursor: '-5' })).toThrow();
+    expect(() => parseFeedQuery({ cursor: '' })).toThrow();
     expect(() => validateCreateListing(null)).toThrow();
   });
 });

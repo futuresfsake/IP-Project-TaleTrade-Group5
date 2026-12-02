@@ -5,7 +5,13 @@
  */
 const { ApiError, forbidden, notFound, conflict, badRequest } = require('./errors');
 const { haversineKm } = require('./geo');
-const { validateCreateListing, validateUpdateListing, assertPlaceCount, bookIdOf } = require('./validation');
+const {
+  validateCreateListing,
+  validateUpdateListing,
+  assertPlaceCount,
+  bookIdOf,
+  formatFeedCursor,
+} = require('./validation');
 
 const VISIBLE_STATUSES = ['available', 'reserved'];
 const SPOT_CACHE_MS = 60000;
@@ -361,7 +367,7 @@ const createService = ({ store, bookProvider, now = Date.now, findInactive = asy
         let full = false;
 
         for (const l of batch) {
-          before = l.updatedAt;
+          before = { updatedAt: l.updatedAt, id: l.id };
           if (!candidates.includes(l)) continue;
           if (!existing.has(`${l.ownerId}/${l.bookId}`)) {
             orphans.push(l.id);
@@ -374,7 +380,7 @@ const createService = ({ store, bookProvider, now = Date.now, findInactive = asy
           }
         }
 
-        nextCursor = batch.length < batchSize && !full ? null : before;
+        nextCursor = batch.length < batchSize && !full ? null : formatFeedCursor(before);
         if (full || batch.length < batchSize) break;
       }
 

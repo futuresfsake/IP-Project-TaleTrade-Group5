@@ -6,12 +6,19 @@ service cloud.firestore {
     // Suspended readers can still delete their data, but not add or change it.
     match /Users/{userId} {
       allow read: if isSignedIn();
-      allow create, update: if isUser(userId) && notSuspended();
+      allow create: if isUser(userId) && notSuspended()
+        && request.resource.data.keys().hasOnly(profileKeys());
+      // Only changed keys are checked, so older profiles that still hold email or birthday
+      // (until scripts/movePrivateUserFields.js runs) can still be edited, but never gain them.
+      allow update: if isUser(userId) && notSuspended()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(profileKeys());
       allow delete: if isUser(userId);
     }
 
     // Everything under a user is owner-only unless a rule below opens it for reading.
-    match /Users/{userId}/{document=**} {
+    // {subcollection} makes this start one level down: a bare {document=**} also matches
+    // Users/{userId} itself and would let any field through the profile rule above.
+    match /Users/{userId}/{subcollection}/{document=**} {
       allow read: if isUser(userId);
       allow create, update: if isUser(userId) && notSuspended();
       allow delete: if isUser(userId);
@@ -165,6 +172,11 @@ service cloud.firestore {
       return !('spotIds' in request.resource.data)
         || (request.resource.data.spotIds is list
             && request.resource.data.spotIds.size() <= 3);
+    }
+
+    // The public profile fields the app writes (authService, userService, genreService, meetupService).
+    function profileKeys() {
+      return ['username', 'bio', 'photoURL', 'socialLink', 'genres', 'preferredSpots', 'createdAt', 'lastUpdated'];
     }
 
     function ownerKeys() {

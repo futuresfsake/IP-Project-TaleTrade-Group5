@@ -62,7 +62,7 @@ const FeedScreen = ({ navigation, route }: any) => {
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cursorRef = useRef<number | null>(null);
+  const cursorRef = useRef<string | null>(null);
   const requestRef = useRef(0);
   // A first page or a next page in flight: only one next page is ever requested at a time.
   const firstPageRef = useRef(false);

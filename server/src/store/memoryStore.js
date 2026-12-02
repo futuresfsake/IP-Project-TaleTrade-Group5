@@ -62,9 +62,15 @@ const createMemoryStore = ({ spots = [], users = {}, myBooks = {}, wishlists = {
       return l ? { ...l } : null;
     },
     async listListingsRecent({ limit, before }) {
+      // Same order as Firestore: updatedAt, then document id, both descending.
+      const newerFirst = (a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+      const isAfter = l =>
+        !before ||
+        l.updatedAt < before.updatedAt ||
+        (before.id !== null && l.updatedAt === before.updatedAt && l.id < before.id);
       return [...listingMap.values()]
-        .filter(l => before === null || before === undefined || l.updatedAt < before)
-        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .filter(isAfter)
+        .sort(newerFirst)
         .slice(0, limit)
         .map(l => ({ ...l }));
     },

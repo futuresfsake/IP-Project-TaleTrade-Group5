@@ -133,7 +133,8 @@ export interface FeedItem {
 
 export interface FeedPage {
   items: FeedItem[];
-  nextCursor: number | null;
+  /** Opaque; pass it back unchanged as `cursor`. */
+  nextCursor: string | null;
 }
 
 export interface ListingSummary {

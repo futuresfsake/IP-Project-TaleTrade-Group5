@@ -51,9 +51,17 @@ const App = () => {
       if (userState) setUser(userState);
     });
 
+    // updateProfile + reload (PickAGenreScreen) raise only onUserChanged, not onIdTokenChanged.
+    // Without this, a new reader stays on onboarding after picking genres.
+    // There is no modular version of onUserChanged, so it is called on the instance.
+    const profileSubscriber = auth.onUserChanged((userState) => {
+      if (userState) setUser(userState);
+    });
+
     return () => {
       authSubscriber();
       userSubscriber();
+      profileSubscriber();
     };
   }, [initializing]);
 

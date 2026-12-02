@@ -21,6 +21,7 @@ import SearchScreen from '../src/screens/SearchScreen';
 import { AppButton } from '../src/component/feed/ui';
 
 const { movePrivateFields } = require('../scripts/movePrivateUserFields');
+const { moveLowercaseUsers } = require('../scripts/moveLowercaseUsers');
 const firestore = require('@react-native-firebase/firestore');
 const auth = require('@react-native-firebase/auth');
 
@@ -99,6 +100,77 @@ describe('private account details', () => {
     expect(await movePrivateFields({ db, deleteField, apply: true })).toMatchObject({ moved: 1 });
     expect(batch.set).toHaveBeenCalledWith('private', { email: 'a@b.test', birthday: '01-02-2000' }, { merge: true });
     expect(batch.update).toHaveBeenCalledWith(docs[0].ref, { email: 'DELETE', birthday: 'DELETE' });
+  });
+});
+
+describe('moving data from the old lowercase users collection', () => {
+  // A tiny path-keyed Firestore: enough for get, listDocuments and batched set.
+  const fakeDb = (seed: Record<string, object>) => {
+    const data = new Map(Object.entries(seed));
+    const docRef = (path: string): any => ({
+      id: path.split('/').pop(),
+      path,
+      get: async () => ({ exists: data.has(path), data: () => data.get(path) }),
+      collection: (name: string) => colRef(`${path}/${name}`),
+    });
+    const colRef = (path: string): any => ({
+      doc: (id: string) => docRef(`${path}/${id}`),
+      get: async () => ({
+        docs: [...data.keys()]
+          .filter(k => k.startsWith(`${path}/`) && !k.slice(path.length + 1).includes('/'))
+          .map(k => ({ id: k.split('/').pop(), data: () => data.get(k) })),
+      }),
+      listDocuments: async () => {
+        const ids = new Set([...data.keys()].filter(k => k.startsWith(`${path}/`)).map(k => k.split('/')[1]));
+        return [...ids].map(id => docRef(`${path}/${id}`));
+      },
+    });
+    const commits: number[] = [];
+    const db = {
+      collection: colRef,
+      batch: () => {
+        const ops: Array<() => void> = [];
+        return {
+          set: (ref: any, value: object, opts?: { merge?: boolean }) =>
+            ops.push(() => data.set(ref.path, opts?.merge ? { ...(data.get(ref.path) || {}), ...value } : value)),
+          commit: async () => {
+            commits.push(ops.length);
+            ops.forEach(op => op());
+          },
+        };
+      },
+    };
+    return { db, data, commits };
+  };
+
+  const seed = () => ({
+    'users/ana': { genres: ['Fantasy'] },
+    'users/ana/myBooks/b1': { title: 'Dune', status: 'owned' },
+    'users/ana/wishlist/b2': { title: 'Emma' },
+    // Ben has only a subcollection under users/, no document of his own.
+    'users/ben/myBooks/b3': { title: 'Old copy' },
+    'Users/ana': { username: 'Ana' },
+    'Users/ben': { username: 'Ben', genres: ['Horror'] },
+    'Users/ben/myBooks/b3': { title: 'New copy' },
+  });
+
+  it('counts in a dry run and changes nothing', async () => {
+    const { db, commits } = fakeDb(seed());
+    expect(await moveLowercaseUsers({ db, apply: false })).toEqual({ readers: 2, pending: 3, copied: 0 });
+    expect(commits).toEqual([]);
+  });
+
+  it('copies genres and books without overwriting newer data, and is safe to run again', async () => {
+    const { db, data } = fakeDb(seed());
+    expect(await moveLowercaseUsers({ db, apply: true })).toMatchObject({ copied: 3 });
+
+    expect(data.get('Users/ana')).toEqual({ username: 'Ana', genres: ['Fantasy'] });
+    expect(data.get('Users/ana/myBooks/b1')).toEqual({ title: 'Dune', status: 'owned' });
+    expect(data.get('Users/ana/wishlist/b2')).toEqual({ title: 'Emma' });
+    expect(data.get('Users/ben/myBooks/b3')).toEqual({ title: 'New copy' });
+    expect(data.get('users/ana/myBooks/b1')).toBeDefined();
+
+    expect(await moveLowercaseUsers({ db, apply: true })).toMatchObject({ pending: 0 });
   });
 });
 

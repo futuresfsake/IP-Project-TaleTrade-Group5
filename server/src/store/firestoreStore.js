@@ -4,7 +4,7 @@
  * the mobile app already writes (Users, meetupSpots, bookOwners) and owns `listings`,
  * which only this API may write (see firestore.rules).
  */
-const { getFirestore } = require('firebase-admin/firestore');
+const { getFirestore, FieldPath } = require('firebase-admin/firestore');
 
 const createFirestoreStore = (db = getFirestore()) => {
   const listings = db.collection('listings');
@@ -88,9 +88,12 @@ const createFirestoreStore = (db = getFirestore()) => {
       return snap.exists ? withId(snap) : null;
     },
 
+    /** Newest first. `before` is { updatedAt, id }; the id breaks ties (id null: time only). */
     async listListingsRecent({ limit, before }) {
-      let q = listings.orderBy('updatedAt', 'desc');
-      if (before !== null && before !== undefined) q = q.startAfter(before);
+      let q = listings.orderBy('updatedAt', 'desc').orderBy(FieldPath.documentId(), 'desc');
+      if (before) {
+        q = before.id === null ? q.startAfter(before.updatedAt) : q.startAfter(before.updatedAt, before.id);
+      }
       const snap = await q.limit(limit).get();
       return snap.docs.map(withId);
     },

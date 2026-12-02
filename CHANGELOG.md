@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-02 — Release audit fixes
+
+- The public profile accepts only the fields the app writes (username, bio, photo, social link, genres, meetup spots, dates). Email, birthday or any other field is refused. Publish the updated `firestore.rules`.
+- New script `scripts/moveLowercaseUsers.js` copies genres, My Books and the wishlist from the old `users/{uid}` into `Users/{uid}`. Run it once (dry run, then `--apply`) before the release. It never overwrites newer data and leaves the old data in place.
+- New readers no longer stay on the genre screen after picking genres.
+- The Feed no longer skips listings saved in the same millisecond. The page cursor is now an opaque string; the API still accepts the old number. Deploy the updated API.
+- Release APKs are signed with the upload key when its values are set in `~/.gradle/gradle.properties`.
+
 ## 2026-11-30 — Suggested meetup spots
 
 - Settings → Meetup preferences → **Suggest a place**: pin it on the map, add details and follow its status.
