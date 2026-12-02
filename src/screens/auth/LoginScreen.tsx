@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { dialog } from '../../component/ui/AppDialog';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppButton, Field } from '../../component/feed/ui';
+import { AppButton, Field, PasswordField } from '../../component/feed/ui';
 import { colors } from '../../theme/colors';
 import { loginUser } from '../../services/authService';
 
@@ -63,7 +63,7 @@ const LoginScreen = ({ navigation }: any) => {
           keyboardType="email-address"
           autoCapitalize="none"
         />
-        <Field label="Password" placeholder="Your password" value={password} onChangeText={setPassword} secureTextEntry />
+        <PasswordField label="Password" placeholder="Your password" value={password} onChangeText={setPassword} />
         <AppButton label="Log in" onPress={handleLogin} style={styles.submit} />
       </View>
 

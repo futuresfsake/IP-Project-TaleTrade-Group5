@@ -663,6 +663,15 @@
     render();
   };
 
+  const setPasswordVisible = visible => {
+    const toggle = $('toggle-password');
+    $('password').type = visible ? 'text' : 'password';
+    toggle.textContent = visible ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+    toggle.setAttribute('aria-pressed', String(visible));
+  };
+  $('toggle-password').addEventListener('click', () => setPasswordVisible($('password').type === 'password'));
+
   $('login-form').addEventListener('submit', async event => {
     event.preventDefault();
     const button = event.target.querySelector('button');
@@ -671,6 +680,7 @@
     try {
       await signIn($('email').value.trim(), $('password').value);
       $('password').value = '';
+      setPasswordVisible(false);
       await showApp();
     } catch (error) {
       showLogin(error.message);

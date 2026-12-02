@@ -24,6 +24,13 @@ if (process.env.NODE_ENV === 'production') {
   process.exit(1);
 }
 
+// Local settings such as the dashboard sign-in. Variables already set in the shell win.
+try {
+  process.loadEnvFile(path.join(__dirname, '..', '.env'));
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
+
 const readProjectId = () => {
   if (process.env.FIREBASE_PROJECT_ID) return process.env.FIREBASE_PROJECT_ID;
   const file = path.join(__dirname, '..', '..', 'android', 'app', 'google-services.json');
@@ -109,12 +116,50 @@ const store = {
   },
 };
 
+// In-memory sign-in accounts for the admin dashboard: the demo readers, plus every real user who
+// signs in while the demo runs. Suspending only flips a flag here; nothing reaches Firebase.
+const demoAccounts = new Map(
+  Object.entries(READERS).map(([uid, r], i) => [
+    uid,
+    {
+      uid, email: `${uid.replace('demo-', '')}@demo.taletrade.test`, displayName: r.username, disabled: false,
+      createdAt: t0 - (30 + i) * 24 * hour, lastSignInAt: t0 - (i + 1) * 24 * hour, lastRefreshAt: null,
+    },
+  ]),
+);
+const accounts = {
+  async list() {
+    return [...demoAccounts.values()].map(a => ({ ...a }));
+  },
+  async get(uid) {
+    const account = demoAccounts.get(uid);
+    return account ? { ...account } : null;
+  },
+  async setDisabled(uid, disabled) {
+    const account = demoAccounts.get(uid);
+    if (account) account.disabled = disabled;
+  },
+};
+
 initializeApp({ projectId: readProjectId() });
 const app = createApp({
   store,
   bookProvider: createGoogleBooksProvider({ apiKey: process.env.GOOGLE_BOOKS_API_KEY }),
   placeProvider: createMapTilerProvider({ apiKey: process.env.MAPTILER_API_KEY }),
-  verifyToken: token => getAuth().verifyIdToken(token),
+  verifyToken: async token => {
+    const decoded = await getAuth().verifyIdToken(token);
+    const known = demoAccounts.get(decoded.uid);
+    // A demo suspension blocks the user from this API, as revoked tokens do in production.
+    if (known && known.disabled) throw Object.assign(new Error('Account suspended'), { code: 'auth/user-disabled' });
+    demoAccounts.set(decoded.uid, {
+      uid: decoded.uid, email: decoded.email || null, displayName: decoded.name || null, disabled: false,
+      createdAt: (known && known.createdAt) || Date.now(), lastSignInAt: (decoded.auth_time || 0) * 1000 || Date.now(),
+      lastRefreshAt: Date.now(),
+    });
+    return decoded;
+  },
+  accounts,
+  adminLogin: { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD },
 });
 
 const port = Number(process.env.PORT) || 3000;

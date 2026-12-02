@@ -13,7 +13,7 @@ import { dialog } from '../../component/ui/AppDialog';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { registerUser } from '../../services/authService';
 import { validateRegistration } from '../../services/accountHelpers';
-import { AppButton, BackButton, Field } from '../../component/feed/ui';
+import { AppButton, BackButton, Field, PasswordField } from '../../component/feed/ui';
 import { colors } from '../../theme/colors';
 
 const RegisterScreen = ({ navigation }: any) => {
@@ -86,8 +86,8 @@ const RegisterScreen = ({ navigation }: any) => {
             keyboardType="numeric"
             maxLength={10}
           />
-          <Field label="Password" placeholder="At least 6 characters" value={password} onChangeText={setPassword} secureTextEntry />
-          <Field label="Confirm password" placeholder="Re-enter password" value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry />
+          <PasswordField label="Password" placeholder="At least 6 characters" value={password} onChangeText={setPassword} />
+          <PasswordField label="Confirm password" placeholder="Re-enter password" value={confirmPassword} onChangeText={setConfirmPassword} />
           <AppButton label="Create account" onPress={handleRegister} style={styles.submit} />
         </View>
 
